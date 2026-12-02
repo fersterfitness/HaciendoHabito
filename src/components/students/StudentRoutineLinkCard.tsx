@@ -60,11 +60,15 @@ export function StudentRoutineLinkCard({ studentId }: { studentId: string }) {
   return (
     <section aria-label="Enlace de la rutina del alumno" className="rounded-2xl border border-surface-border bg-surface-card p-4 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
+        <div className="flex min-w-0 flex-1 basis-64 items-center gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface-elevated text-ink-primary"><Link2 className="h-5 w-5" aria-hidden /></span>
-          <div>
+          <div className="min-w-0">
             <h2 className="text-sm font-semibold text-ink-primary">Rutina del alumno · enlace web</h2>
-            <p className="mt-0.5 text-xs text-ink-muted">El mismo enlace, siempre actualizado.</p>
+            {url ? (
+              <a href={url} target="_blank" rel="noopener noreferrer" title="El mismo enlace, siempre actualizado. No vence por fecha; generar uno nuevo invalida el anterior." className="mt-0.5 block truncate text-xs text-ink-muted underline-offset-4 hover:text-ink-secondary hover:underline">{url}</a>
+            ) : (
+              <p className="mt-0.5 text-xs text-ink-muted">El mismo enlace, siempre actualizado. No vence por fecha.</p>
+            )}
           </div>
         </div>
         {loading ? <Loader2 className="h-4 w-4 animate-spin text-ink-muted" aria-label="Cargando enlace" /> : url ? (
@@ -78,9 +82,7 @@ export function StudentRoutineLinkCard({ studentId }: { studentId: string }) {
           <Button type="button" variant="secondary" size="sm" loading={creating} disabled={!ownerId} onClick={() => void create()}>Crear enlace del alumno</Button>
         )}
       </div>
-      {url ? <a href={url} target="_blank" rel="noopener noreferrer" className="mt-3 block break-all rounded-lg bg-surface-elevated px-3 py-2 text-xs text-ink-secondary underline-offset-4 hover:underline">{url}</a> : null}
       {error ? <p role="alert" className="mt-2 text-xs text-status-expired">{error}</p> : null}
-      <p className="mt-2 text-2xs leading-relaxed text-ink-muted">No vence por fecha. Generar un enlace nuevo invalida el anterior.</p>
     </section>
   )
 }

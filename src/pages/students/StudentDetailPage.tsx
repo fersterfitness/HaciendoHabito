@@ -21,7 +21,7 @@ import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Spinner } from '@/components/ui/Spinner'
-import { cn, formatDate } from '@/lib/utils'
+import { cn, formatCurrency, formatDate } from '@/lib/utils'
 import { RoutineWeekSquares } from '@/components/checkIn/RoutineWeekSquares'
 import { loadLatestWeekStatusForStudent, type LatestWeekStatus } from '@/lib/checkIn/latestWeekStatus'
 import { loadBlockCountsByRoutine } from '@/lib/checkIn/routineWeekProgress'
@@ -55,7 +55,8 @@ import { type SeguimientoTab, type SheetTab, DETAIL_LEVEL_LABEL, intakeStatusPhr
 import { FuerzaTab } from './studentDetail/FuerzaTab'
 import { QuickPayModal } from './studentDetail/QuickPayModal'
 import { useWebPlanPrices } from '@/data/priceIncrease'
-import { studentMonthlyAmount, webPlanPriceMap } from '@/lib/finance/studentPayments'
+import { buildPaymentBoard, studentMonthlyAmount, webPlanPriceMap, type StudentPaymentRow } from '@/lib/finance/studentPayments'
+import { useIncomes } from '@/data/finance'
 import { webPlanOptions } from '@/lib/finance/webPlanOptions'
 import { labelForSelectedWebPlanSlug } from '@/lib/selectedWebPlanLabel'
 
@@ -168,6 +169,8 @@ export function StudentDetailView({
   const [showPayModal,  setShowPayModal]  = useState(false)
   // Feedback nov27 (5): los planes de la web se usan en la ficha (nombre del plan) y en «Registrar pago».
   const webPlansQ = useWebPlanPrices(true)
+  // v2 · Tarjeta «Pago»: el estado del mes con la misma regla que el tablero de cobros de Finanzas.
+  const incomesQ = useIncomes()
 
   const [mealPlans, setMealPlans] = useState<TrainerStudentMealPlan[]>([])
   const [mealPlansLoading, setMealPlansLoading] = useState(false)
@@ -609,7 +612,9 @@ export function StudentDetailView({
                   )}
                   {student.birth_date && (
                     <span className="flex items-center gap-1 px-1 text-ink-secondary sm:px-0">
-                      <Calendar className="h-3 w-3 opacity-70" aria-hidden />{formatDate(student.birth_date)}
+                      <Calendar className="h-3 w-3 opacity-70" aria-hidden />
+                      {IS_V2 && ageFrom(student.birth_date) != null ? `${ageFrom(student.birth_date)} años · ` : ''}
+                      {formatDate(student.birth_date)}
                     </span>
                   )}
                 </div>
@@ -796,17 +801,29 @@ export function StudentDetailView({
         value={`${student.weight_kg ? `${student.weight_kg} kg` : '—'} · ${student.height_cm ? `${student.height_cm} cm` : '—'}`}
       />
       {/* Feedback nov3: el pago es del alumno (día de pago + plan web), no de cada rutina. */}
-      {(
-        <MetricCardV2
-          filled
-          icon={CreditCard}
-          tone="lavender"
-          title="Plan"
-          link={{ label: 'Registrar pago', onClick: () => setShowPayModal(true) }}
-          label={(student.level && DETAIL_LEVEL_LABEL[student.level]) || 'Nivel sin cargar'}
-          value={selectedPlanLabel ?? 'Sin plan web'}
-        />
-      )}
+      {(() => {
+        const row = incomesQ.data
+          ? buildPaymentBoard({
+              students: [{ ...student, created_at: null }],
+              planPrices: webPlanPriceMap(webPlansQ.data),
+              incomes: incomesQ.data,
+              month: new Date(),
+              today: new Date(),
+            })[0]
+          : undefined
+        const pay = payCardText(row)
+        return (
+          <MetricCardV2
+            filled
+            icon={CreditCard}
+            tone={pay.tone}
+            title={`Pago de ${new Date().toLocaleDateString('es-AR', { month: 'long' })}`}
+            link={{ label: 'Registrar pago', onClick: () => setShowPayModal(true) }}
+            label={[selectedPlanLabel ?? 'Sin plan web', pay.detail].filter(Boolean).join(' · ')}
+            value={pay.value}
+          />
+        )
+      })()}
     </div>
   ) : null
 
@@ -1086,7 +1103,7 @@ export function StudentDetailView({
           )
 
           return (
-          <div className="space-y-8">
+          <div className={v2Page ? 'grid gap-8 xl:grid-cols-[minmax(0,1fr)_21rem] xl:items-start' : 'space-y-8'}>
 
             {IS_V2 ? null : (
               <>
@@ -1096,6 +1113,8 @@ export function StudentDetailView({
               </>
             )}
 
+            {/* v2 (página): la rutina y su historial a la izquierda; notas, macrociclo y plan al costado. */}
+            <SheetWrapV2 on={v2Page} className="min-w-0 space-y-8">
             {/* ── Rutina activa ── */}
             {activeRoutine ? (
               <>
@@ -1326,7 +1345,15 @@ export function StudentDetailView({
               </div>
             )}
 
-            {IS_V2 ? (
+            {v2Page ? pastRoutinesV2 : null}
+            </SheetWrapV2>
+            {v2Page ? (
+              <aside className="min-w-0 space-y-4 xl:sticky xl:top-20">
+                {notesPanel}
+                {macroEntry}
+                {planCard}
+              </aside>
+            ) : IS_V2 ? (
               <>
                 {notesPanel}
                 {macroEntry}
@@ -1334,7 +1361,7 @@ export function StudentDetailView({
               </>
             ) : null}
 
-            {IS_V2 ? pastRoutinesV2 : (
+            {IS_V2 ? (v2Page ? null : pastRoutinesV2) : (
             <>
             {/* ── Historial ── */}
             <section>
@@ -1734,4 +1761,38 @@ export function StudentDetailPage() {
 /** v2: agrupa el contenido de una pestaña (tarjetas por sección); en la v1 no agrega nada al DOM. */
 function SheetWrapV2({ on, className, children }: { on: boolean; className: string; children: ReactNode }) {
   return on ? <div className={className}>{children}</div> : <>{children}</>
+}
+
+/** Edad en años a partir de la fecha de nacimiento (YYYY-MM-DD). */
+function ageFrom(birth: string | null | undefined): number | null {
+  if (!birth) return null
+  const [y, m, d] = birth.slice(0, 10).split('-').map(Number)
+  if (!y || !m || !d) return null
+  const now = new Date()
+  let age = now.getFullYear() - y
+  if (now.getMonth() + 1 < m || (now.getMonth() + 1 === m && now.getDate() < d)) age -= 1
+  return age >= 0 && age < 120 ? age : null
+}
+
+/** v2 · Qué dice la tarjeta de pago del mes según el estado (misma regla que Finanzas). */
+function payCardText(row: StudentPaymentRow | undefined): { value: string; detail: string; tone: 'lavender' | 'mint' | 'rose' | 'butter' } {
+  if (!row) return { value: '—', detail: '', tone: 'lavender' }
+  const last = row.lastPaidAt ? `último pago ${row.lastPaidAt.slice(8, 10)}/${row.lastPaidAt.slice(5, 7)}` : 'sin pagos'
+  const due = row.dueDay ? `paga el ${row.dueDay}` : ''
+  switch (row.state) {
+    case 'pagado':
+      return { value: 'Pagó', detail: last, tone: 'mint' }
+    case 'sin_cargo':
+      return { value: 'Bonificado', detail: '', tone: 'lavender' }
+    case 'parcial':
+      return { value: `Debe ${formatCurrency(Math.max(0, row.expected - row.paid))}`, detail: last, tone: 'butter' }
+    case 'falta':
+      return { value: 'Falta pagar', detail: due || last, tone: 'rose' }
+    case 'vencido':
+      return { value: 'Vencido', detail: last, tone: 'rose' }
+    default:
+      return row.expected > 0
+        ? { value: `Pendiente ${formatCurrency(row.expected)}`, detail: due || last, tone: 'lavender' }
+        : { value: 'Sin cuota', detail: last, tone: 'lavender' }
+  }
 }
