@@ -97,6 +97,8 @@ export interface SharedRoutine {
     start_date: string | null
     end_date: string | null
     updated_at: string | null
+    /** Nombre del nivel que puso el entrenador (desde 20261202130000). */
+    level_name?: string | null
     blocks: SharedRoutineBlock[]
   } | null
   feedback: { public_token: string; email: string | null; gender?: string | null; period: string | null; done: boolean } | null
@@ -112,6 +114,10 @@ export interface SharedRoutineHistoryItem {
   start_date: string | null
   end_date: string | null
   days_done: number
+  /** Mapa de niveles (desde 20261202130000). */
+  level_name?: string | null
+  weeks_total?: number
+  weeks_done?: number
 }
 
 /**

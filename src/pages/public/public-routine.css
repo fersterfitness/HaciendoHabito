@@ -865,3 +865,27 @@
 /* Feedback nov27 (1): el nombre largo de «Siguiente» no puede ensanchar el panel; se corta con «…». */
 .hhr-ex-foot, .hhr .hhr-next { min-width: 0; }
 .hhr-next b { flex: 1 1 0; width: 0; }
+
+/* Feedback nov27 (macrociclo): mapa de niveles. Cada rutina es un nivel. */
+.hhr-levels { display: grid; gap: 6px; padding: 16px 18px; text-align: left; }
+.hhr-levels-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.hhr-levels h2 { margin: 0; font-size: 15px; font-weight: 800; color: var(--ink); }
+.hhr-levels-head span { font-size: 12px; color: var(--muted); }
+.hhr-levels-sub { margin: 0 0 6px; font-size: 12px; color: var(--muted); }
+.hhr-levels ol { list-style: none; margin: 0; padding: 0; display: grid; }
+.hhr-levels li { position: relative; display: grid; grid-template-columns: 30px 1fr; gap: 12px; padding-bottom: 14px; }
+.hhr-levels li:last-child { padding-bottom: 0; }
+.hhr-levels li:not(:last-child)::before { content: ''; position: absolute; left: 14px; top: 30px; bottom: 0; width: 2px; background: var(--line); }
+.hhr-levels li.is-done:not(:last-child)::before { background: var(--complete); }
+.hhr-level-dot { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 999px; font-size: 13px; font-weight: 800; background: var(--soft); color: var(--ink-2); border: 2px solid var(--line); }
+.hhr-levels li.is-done .hhr-level-dot { background: var(--complete); color: var(--complete-ink); border-color: var(--complete); }
+.hhr-levels li.is-current .hhr-level-dot { background: var(--btn); color: var(--on-btn); border-color: var(--btn); }
+.hhr-levels li.is-next .hhr-level-dot { background: transparent; border-style: dashed; color: var(--faint); }
+.hhr-level-body { display: grid; gap: 3px; min-width: 0; padding-top: 2px; }
+.hhr-level-body small { font-size: 11px; color: var(--muted); }
+.hhr-level-body b { font-size: 14px; color: var(--ink); overflow-wrap: anywhere; }
+.hhr-levels li.is-next .hhr-level-body b { color: var(--faint); font-weight: 600; }
+.hhr-level-bar { display: block; height: 5px; border-radius: 999px; background: var(--soft-2); overflow: hidden; margin-top: 3px; }
+.hhr-level-bar span { display: block; height: 100%; border-radius: inherit; background: var(--complete); }
+.hhr-levels li.is-current .hhr-level-bar span { background: var(--ink); }
+.hhr-levels li.is-open .hhr-level-bar span { background: var(--muted); }

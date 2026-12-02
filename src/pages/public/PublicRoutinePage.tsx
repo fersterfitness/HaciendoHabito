@@ -36,6 +36,7 @@ import { weekClose, weekCloseMessage } from '@/lib/routine/trainingWeek'
 import { fetchSharedStudentExtras, type StudentExtras } from '@/lib/routine/studentAppExtras'
 import { CycleCard, MonthReviewCard, PaymentBanner, ProgressCard } from './PublicRoutineExtras'
 import { RoutineHistoryCard } from './PublicRoutineHistory'
+import { LevelMapCard } from './PublicLevelMap'
 import { movementArtwork, routineAthlete, type Athlete } from '@/lib/routine/exerciseArtwork'
 import { clockLabel, previousLabel, previousSetsByExercise } from '@/lib/routine/previousSets'
 import { progressWeekIndex, startDayIndex } from '@/lib/routine/routineProgress'
@@ -712,6 +713,24 @@ export function PublicRoutinePage() {
             </div>
           </section>
 
+          {!pastView && routine ? (
+            <div className="hhr-pane hhr-pane-progreso hhr-pane-wrap">
+              <LevelMapCard
+                history={data.history ?? []}
+                current={{
+                  name: routine.name,
+                  level_name: routine.level_name,
+                  weeksTotal: blocks.filter((b) => b.days.some((d) => d.exercises.length > 0)).length,
+                  weeksDone: extras
+                    ? blocks.filter((b) => {
+                        const days = b.days.filter((d) => d.exercises.length > 0)
+                        return days.length > 0 && days.every((d) => !!extras.days[d.id]?.status)
+                      }).length
+                    : 0,
+                }}
+              />
+            </div>
+          ) : null}
           {extras ? (
             <div className="hhr-pane hhr-pane-progreso hhr-pane-wrap">
               <ProgressCard blocks={blocks} extras={extras} kgOf={kgOf} open />

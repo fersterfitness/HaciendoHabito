@@ -35,9 +35,23 @@ const schema = z.object({
   price: z.string().optional().or(z.literal('')),
   /** Feedback nov24 (11): guardarla sin activar; el alumno sigue con la actual. */
   draft: z.boolean().optional(),
+  /** Mapa de niveles del alumno: nombre del nivel (vacío = nombre de la rutina). */
+  level_name: z.string().max(80).optional().or(z.literal('')),
 })
 
 type FormValues = z.infer<typeof schema>
+
+/** Nombre del nivel (columna aparte: sin la migración 20261202130000 avisa y no frena el guardado). */
+async function saveLevelName(routineId: string, levelName: string | undefined) {
+  const { error } = await supabase.from('routines').update({ level_name: levelName?.trim() || null } as never).eq('id', routineId)
+  if (error) {
+    toast.error(
+      /level_name|schema cache/i.test(error.message)
+        ? 'La rutina se guardó, pero para el nombre del nivel falta correr la migración 20261202130000_macrocycle_levels.sql.'
+        : error.message,
+    )
+  }
+}
 
 export type RoutineFormContentProps = {
   routineId?: string
@@ -93,6 +107,8 @@ export function RoutineFormContent({
   const watchStudentId = watch('student_id')
   // Recordamos el último nombre autogenerado para no pisar uno escrito a mano.
   const autoNameRef = useRef('')
+  /** La columna level_name ya existe (migración corrida): se puede guardar aunque quede vacío. */
+  const levelColumnRef = useRef(false)
 
 
   // Nombre por defecto: "Nombre Apellido + N° de rutina" (ej. "Agustín Peluffo 2").
@@ -183,6 +199,7 @@ export function RoutineFormContent({
     supabase.from('routines').select('*').eq('id', routineId).single().then(({ data }) => {
       if (data) {
         setEditingLibrary(!data.student_id)
+        levelColumnRef.current = 'level_name' in data
         reset({
           student_id: data.student_id ?? '',
           plan_name: data.name,
@@ -191,6 +208,7 @@ export function RoutineFormContent({
           level: data.level,
           objective: data.objective,
           notes: data.notes ?? '',
+          level_name: (data as { level_name?: string | null }).level_name ?? '',
         })
       }
     })
@@ -344,6 +362,7 @@ export function RoutineFormContent({
         objective: values.objective,
         notes: values.notes || null,
       })
+      if (result && !editingLibrary && (levelColumnRef.current || values.level_name?.trim())) await saveLevelName(routineId, values.level_name)
       if (result) onSuccess(routineId)
     } else {
       const result = await createRoutine({
@@ -356,6 +375,7 @@ export function RoutineFormContent({
         notes: values.notes || undefined,
         status: values.draft && values.student_id ? 'borrador' : 'activa',
       })
+      if (result && values.student_id && values.level_name?.trim()) await saveLevelName(result.id, values.level_name)
       if (result) {
         if (templateBlueprintId) {
           const loadingId = toast.loading('Copiando rutina preestablecida...')
@@ -482,6 +502,14 @@ export function RoutineFormContent({
             error={errors.plan_name?.message}
             {...register('plan_name')}
           />
+          {!saveAsPreset && !editingLibrary ? (
+            <Input
+              label="Nombre del nivel (lo ve el alumno)"
+              placeholder="Ej: Nivel Base, Fuerza I…"
+              hint="Cada rutina es un nivel de su camino. Si lo dejás vacío, ve el nombre de la rutina."
+              {...register('level_name')}
+            />
+          ) : null}
           {!isEditing && (routineTemplates.length > 0 || templateBlueprintId) && (
             <div className="rounded-2xl border border-dashed border-surface-inputBorder/80 bg-surface-elevated/80 p-4 space-y-4 ">
               <div className="flex items-center gap-2">
