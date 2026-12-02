@@ -3,6 +3,7 @@ import { IS_V2 } from '@/lib/uiVersion'
 import { UnmarkedAppointmentsV2 } from '@/components/v2/UnmarkedAppointmentsV2'
 import { v2TabClass } from '@/components/v2/tabStyle'
 import { AvatarV2 } from '@/components/v2/ui'
+import { ActionMenuV2 } from '@/components/v2/ActionMenuV2'
 import { Modal } from '@/components/ui/Modal'
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon'
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
@@ -169,6 +170,26 @@ function boardToneOf(a: Pick<Appointment, 'status' | 'starts_at' | 'ends_at'>, i
   if (a.status === 'scheduled') return 'pending'
   if (a.status === 'completed') return 'done'
   return 'off'
+}
+
+/** v2 · Agenda: turnos agrupados por día (clave yyyy-MM-dd), en el orden en que vienen. */
+function groupAgendaByDay<T extends { starts_at: string }>(rows: T[]): [string, T[]][] {
+  const map = new Map<string, T[]>()
+  for (const r of rows) {
+    const key = format(new Date(r.starts_at), 'yyyy-MM-dd')
+    const list = map.get(key)
+    if (list) list.push(r)
+    else map.set(key, [r])
+  }
+  return [...map.entries()]
+}
+
+function agendaDayLabel(key: string): string {
+  const d = parseISO(key)
+  const base = format(d, "EEEE d 'de' MMMM", { locale: es })
+  if (isToday(d)) return `Hoy · ${base}`
+  if (isSameDay(d, addDays(new Date(), 1))) return `Mañana · ${base}`
+  return base
 }
 
 /** Color del día entero: manda lo más urgente (en curso, por confirmar, confirmado, cerrado). */
@@ -1949,6 +1970,115 @@ export function AppointmentsPage() {
                     ? 'Ningún turno coincide con la búsqueda o los filtros.'
                     : 'No hay turnos agendados.'}
                 </p>
+              ) : IS_V2 ? (
+                // v2 · Agenda por día: hora, alumno, estado y una acción; el resto en «…».
+                groupAgendaByDay(filteredStudentUpcoming).map(([dayKey, items]) => (
+                  <section key={dayKey} aria-label={agendaDayLabel(dayKey)} className="pt-2 first:pt-0">
+                    <h3 className="mb-1.5 flex items-baseline gap-2 text-xs font-semibold text-ink-primary">
+                      <span className="first-letter:uppercase">{agendaDayLabel(dayKey)}</span>
+                      <span className="font-normal text-ink-muted">
+                        {items.length} {items.length === 1 ? 'turno' : 'turnos'}
+                      </span>
+                    </h3>
+                    <ul className="divide-y divide-surface-border/70 overflow-hidden rounded-xl border border-surface-border bg-surface-card">
+                      {items.map((a) => {
+                        const live = appointmentInProgress(a)
+                        const tone = boardToneOf(a, live)
+                        const name = a.student?.full_name ?? (profile?.role === 'nutritionist' ? 'Paciente' : 'Alumno')
+                        const reminders = formatReminderLine(a.reminders)
+                        const start = new Date(a.starts_at)
+                        const end = a.ends_at ? new Date(a.ends_at) : null
+                        return (
+                          <li key={a.id} className="px-3 py-2.5">
+                            <div className="flex items-center gap-3">
+                              <div className="w-10 shrink-0 text-right tabular-nums sm:w-12">
+                                <p className="text-sm font-semibold text-ink-primary">{format(start, 'HH:mm')}</p>
+                                {end ? <p className="text-3xs text-ink-muted">{format(end, 'HH:mm')}</p> : null}
+                              </div>
+                              <span className={cn('h-9 w-1 shrink-0 rounded-full', BOARD_TONE[tone].split(' ')[0])} aria-hidden />
+                              <span className="max-sm:hidden">
+                                <AvatarV2 name={name} size="sm" path={a.student?.avatar_path ?? null} />
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                <p className="truncate text-sm font-semibold text-ink-primary">{name}</p>
+                                <p className="truncate text-2xs text-ink-muted">
+                                  {[a.title, a.location, reminders ? `Recordatorios: ${reminders}` : null].filter(Boolean).join(' · ')}
+                                </p>
+                              </div>
+                              <span className={cn('hidden shrink-0 rounded-md px-2 py-0.5 text-3xs font-semibold sm:inline', BOARD_TONE[tone])}>
+                                {live ? 'En curso' : STATUS_LABEL_ES[a.status]}
+                              </span>
+                              {a.status === 'scheduled' ? (
+                                <Button size="sm" variant="secondary" type="button" className="shrink-0" onClick={() => void updateStatus(a.id, 'confirmed')}>
+                                  Confirmar
+                                </Button>
+                              ) : (
+                                <Button size="sm" variant="secondary" type="button" className="shrink-0" onClick={() => { setCompletingId(a.id); setCompletingNote('') }}>
+                                  Completar
+                                </Button>
+                              )}
+                              <ActionMenuV2
+                                label={`Acciones del turno de ${name}`}
+                                items={[
+                                  {
+                                    label: a.status === 'confirmed' ? 'Prep. videollamada por WhatsApp' : 'Pedir confirmación por WhatsApp',
+                                    icon: <WhatsAppIcon className="h-4 w-4" v1={<MessageCircle className="h-4 w-4" />} />,
+                                    onClick: () => (a.status === 'confirmed' ? openAppointmentConfirmedPrepWa(a) : openAppointmentConfirmationWa(a)),
+                                  },
+                                  a.status === 'scheduled'
+                                    ? { label: 'Completar', onClick: () => { setCompletingId(a.id); setCompletingNote('') } }
+                                    : { label: 'Volver a confirmar', onClick: () => void updateStatus(a.id, 'confirmed'), disabled: a.status === 'confirmed' },
+                                  { label: `Ver ficha del ${personWord}`, icon: <UserRound className="h-4 w-4" />, onClick: () => navigate(`/students/${a.student_id}`) },
+                                  ...(!a.google_event_id
+                                    ? [
+                                        { label: 'Agregar a Google Calendar', icon: <Calendar className="h-4 w-4" />, onClick: () => { window.open(appointmentGoogleUrl(a), '_blank', 'noopener,noreferrer') } },
+                                        {
+                                          label: syncingGoogleId === a.id ? 'Sincronizando…' : 'Reintentar sincronización',
+                                          hint: 'Sincronización automática con Google Calendar',
+                                          disabled: syncingGoogleId === a.id,
+                                          onClick: () => void retryGoogleCalendarSync(a.id),
+                                        },
+                                      ]
+                                    : []),
+                                  'divider',
+                                  { label: 'Cancelar turno', danger: true, onClick: () => void updateStatus(a.id, 'cancelled') },
+                                ]}
+                              />
+                            </div>
+                            {completingId === a.id ? (
+                              <div className="mt-2 space-y-2 sm:pl-[4.75rem]">
+                                <textarea
+                                  autoFocus
+                                  rows={2}
+                                  value={completingNote}
+                                  onChange={(e) => setCompletingNote(e.target.value)}
+                                  placeholder="Notas de la sesión (opcional)…"
+                                  className={cn(FIELD_ROW, 'resize-none text-xs focus:ring-1 focus:ring-surface-border')}
+                                />
+                                <div className="flex items-center gap-2">
+                                  <Button
+                                    size="sm"
+                                    type="button"
+                                    onClick={async () => {
+                                      await updateStatus(a.id, 'completed', completingNote)
+                                      setCompletingId(null)
+                                      setCompletingNote('')
+                                    }}
+                                  >
+                                    Guardar y completar
+                                  </Button>
+                                  <Button size="sm" variant="ghost" type="button" onClick={() => { setCompletingId(null); setCompletingNote('') }}>
+                                    Cancelar
+                                  </Button>
+                                </div>
+                              </div>
+                            ) : null}
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  </section>
+                ))
               ) : (
                 filteredStudentUpcoming.map((a) => (
                   <motion.div
@@ -2293,6 +2423,55 @@ export function AppointmentsPage() {
             <p className="text-sm text-ink-secondary">Todavía no hay turnos completados o cerrados.</p>
           ) : filteredHistory.length === 0 ? (
             <p className="text-sm text-ink-secondary">Nada coincide con la búsqueda actual.</p>
+          ) : IS_V2 ? (
+            <ul className="divide-y divide-surface-border/70 overflow-hidden rounded-xl border border-surface-border">
+              {filteredHistory.slice(-12).reverse().map((a) => {
+                const name = a.student?.full_name ?? (profile?.role === 'nutritionist' ? 'Paciente' : 'Alumno')
+                return (
+                  <li key={a.id} className="px-3 py-2.5">
+                    <div className="flex items-center gap-3">
+                      <p className="w-16 shrink-0 text-2xs tabular-nums text-ink-muted first-letter:uppercase sm:w-24">
+                        {format(new Date(a.starts_at), 'EEE d MMM', { locale: es })}
+                        <span className="block">{format(new Date(a.starts_at), 'HH:mm')}</span>
+                      </p>
+                      <div className="min-w-0 flex-1">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => navigate(`/students/${a.student_id}`)}
+                          className="h-auto max-w-full justify-start truncate p-0 text-left text-sm font-semibold text-ink-primary hover:bg-transparent hover:underline"
+                          title={`Ver ficha del ${personWord}`}
+                        >
+                          {name}
+                        </Button>
+                        <p className="truncate text-2xs text-ink-muted">{a.title}</p>
+                      </div>
+                      <span className={cn('shrink-0 rounded-md px-2 py-0.5 text-3xs font-semibold', a.status === 'completed' ? BOARD_TONE.done : a.status === 'no_show' ? BOARD_TONE.inProgress : BOARD_TONE.off)}>
+                        {STATUS_LABEL_ES[a.status]}
+                      </span>
+                      {a.status === 'completed' ? (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          type="button"
+                          className="shrink-0"
+                          title="Pedir opinión por WhatsApp (misma plantilla que al completar)."
+                          aria-label={`Pedir opinión a ${name} por WhatsApp`}
+                          onClick={() => openAppointmentFeedbackWa(a)}
+                          icon={<WhatsAppIcon className="h-3.5 w-3.5" v1={<MessageCircle className="h-3.5 w-3.5" />} />}
+                        >
+                          <span className="max-sm:sr-only">Pedir opinión</span>
+                        </Button>
+                      ) : (
+                        <span className="w-8 shrink-0 sm:w-[7.5rem]" aria-hidden />
+                      )}
+                    </div>
+                    {a.notes ? <p className="mt-1 pl-[4.75rem] text-2xs italic leading-snug text-ink-muted sm:pl-[7.75rem]">{a.notes}</p> : null}
+                  </li>
+                )
+              })}
+            </ul>
           ) : (
             <div className="space-y-2">
               {filteredHistory.slice(0, 12).map((a, rowIndex) => (
