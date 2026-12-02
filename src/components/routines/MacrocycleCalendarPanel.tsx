@@ -43,7 +43,9 @@ import {
   weekStartDates,
   yearWeeks,
   ymd,
+  type CalendarWeek,
 } from '@/lib/macrocycle/macrocycle'
+import { addDays, parseISO } from 'date-fns'
 import { usePhaseTypes } from '@/lib/macrocycle/phaseTypes'
 import { PhaseTypesEditor } from '@/components/routines/PhaseTypesEditor'
 import { invalidateRoutines } from '@/data/routines'
@@ -84,6 +86,16 @@ const MONTHS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 
 const HISTORY_COLOR = '#94a3b8'
 
 type WeekAlert = { weekId: string; weekName: string; start: string; muscles: { id: MuscleId; value: number }[] }
+
+/** Lo planificado en las rutinas para una semana del calendario (lunes). */
+type WeekLoad = { sets: number; rpe: number | null; routines: string[] }
+
+/** Lunes de la semana de una fecha. */
+function mondayOf(date: string): string {
+  const d = parseISO(date)
+  const dow = d.getDay()
+  return ymd(addDays(d, dow === 0 ? -6 : 1 - dow))
+}
 
 type Item =
   | { kind: 'plan'; id: string; title: string; start: string; end: string; type: string | null; color: string; plan: PlanBlock }
@@ -442,6 +454,7 @@ export function MacrocycleCalendarPanel({ open, onClose, studentId, studentName,
   /** Bloques propios marcados con Ctrl/Shift + clic para borrarlos juntos. */
   const [checked, setChecked] = useState<Set<string>>(new Set())
   const [alerts, setAlerts] = useState<Map<string, WeekAlert[]>>(new Map())
+  const [loads, setLoads] = useState<Map<string, WeekLoad>>(new Map())
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [draft, setDraft] = useState<Draft | null>(null)
   const [range, setRangeState] = useState<{ anchor: string; current: string } | null>(null)
@@ -477,11 +490,25 @@ export function MacrocycleCalendarPanel({ open, onClose, studentId, studentName,
       const profile = volume.profiles.find((p) => p.is_default) ?? volume.profiles[0] ?? FACTORY_PROFILE
       const ctx = { settings: profile.settings, factorOverrides: volume.factorOverrides, methodNames: volume.methodNames }
       const next = new Map<string, WeekAlert[]>()
+      // Volumen (series) y RPE promedio planificados, por semana del calendario.
+      const loadAcc = new Map<string, { sets: number; rpeSum: number; rpeSets: number; routines: string[] }>()
       for (const r of list) {
         const starts = weekStartDates(r.start_date, r.weeks)
         const items: WeekAlert[] = []
         r.weeks.forEach((w, i) => {
           const vol = computeWeekVolume(w.days, ctx)
+          const key = mondayOf(starts.get(w.id) ?? r.start_date)
+          const acc = loadAcc.get(key) ?? { sets: 0, rpeSum: 0, rpeSets: 0, routines: [] }
+          acc.sets += vol.totalSets
+          for (const d of vol.days) {
+            for (const row of d.rows) {
+              if (row.rir == null || !row.sets) continue
+              acc.rpeSum += Math.min(10, Math.max(0, 10 - row.rir)) * row.sets
+              acc.rpeSets += row.sets
+            }
+          }
+          if (!acc.routines.includes(r.name)) acc.routines.push(r.name)
+          loadAcc.set(key, acc)
           const over = overloadedMuscles(vol, profile.settings)
           if (over.length) {
             items.push({
@@ -495,6 +522,11 @@ export function MacrocycleCalendarPanel({ open, onClose, studentId, studentName,
         if (items.length) next.set(r.id, items)
       }
       setAlerts(next)
+      setLoads(
+        new Map(
+          [...loadAcc].map(([k, a]) => [k, { sets: a.sets, rpe: a.rpeSets ? Math.round((a.rpeSum / a.rpeSets) * 10) / 10 : null, routines: a.routines }]),
+        ),
+      )
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'No se pudo cargar el calendario')
       setRoutines([])
@@ -1310,6 +1342,82 @@ export function MacrocycleCalendarPanel({ open, onClose, studentId, studentName,
                     ) : null}
                     {visiblePlans.map((i) => renderBar(i, planLanes.get(i.id) ?? 0))}
                   </div>
+
+                  {laneLabel('Volumen y RPE planificados en las rutinas')}
+                  {(() => {
+                    const maxSets = Math.max(1, ...weeks.map((w) => loads.get(w.start)?.sets ?? 0))
+                    const VOL_H = 44
+                    const RPE_H = 40
+                    const rpeMin = 5
+                    const rpeY = (v: number) => 4 + (1 - (Math.min(10, Math.max(rpeMin, v)) - rpeMin) / (10 - rpeMin)) * (RPE_H - 12)
+                    const pts = weeks
+                      .map((w, i) => ({ i, v: loads.get(w.start)?.rpe ?? null }))
+                      .filter((p): p is { i: number; v: number } => p.v != null)
+                    // La línea se corta donde no hay semanas seguidas con RPE.
+                    const segments: { i: number; v: number }[][] = []
+                    for (const pt of pts) {
+                      const last = segments[segments.length - 1]
+                      if (last && last[last.length - 1]!.i === pt.i - 1) last.push(pt)
+                      else segments.push([pt])
+                    }
+                    const tip = (w: CalendarWeek) => {
+                      const l = loads.get(w.start)
+                      if (!l) return `Semana del ${fmtShort(w.start)}: sin rutina`
+                      return `Semana del ${fmtShort(w.start)} · ${l.sets} series${l.rpe != null ? ` · RPE ${String(l.rpe).replace('.', ',')} promedio` : ''}\n${l.routines.join(', ')}`
+                    }
+                    return (
+                      <>
+                        <div className="flex" style={{ height: VOL_H }}>
+                          <div style={{ width: LABEL_W }} className="sticky left-0 z-10 flex shrink-0 items-end justify-center bg-surface-card pb-1 text-3xs font-semibold text-ink-muted" title="Series totales de la semana">
+                            Vol.
+                          </div>
+                          {weeks.map((w) => {
+                            const l = loads.get(w.start)
+                            const cov = coverage.get(w.days[3]!)
+                            const h = l ? Math.max(3, Math.round((l.sets / maxSets) * (VOL_H - 14))) : 0
+                            return (
+                              <div key={w.start} style={{ width: CW }} className="flex shrink-0 flex-col items-center justify-end border-l border-surface-border/40 pb-0.5" title={tip(w)}>
+                                {l ? <span className="text-3xs tabular-nums leading-none text-ink-muted">{l.sets}</span> : null}
+                                {l ? (
+                                  <span
+                                    className="mt-0.5 w-4 rounded-t-sm"
+                                    style={{ height: h, background: cov ? hexAlpha(cov.color, 0.85) : 'rgb(var(--ink-muted) / 0.45)' }}
+                                  />
+                                ) : null}
+                              </div>
+                            )
+                          })}
+                        </div>
+                        <div className="relative flex border-t border-surface-border/40" style={{ height: RPE_H }}>
+                          <div style={{ width: LABEL_W }} className="sticky left-0 z-10 flex shrink-0 items-center justify-center bg-surface-card text-3xs font-semibold text-ink-muted" title="RPE promedio planificado (por serie)">
+                            RPE
+                          </div>
+                          {weeks.map((w) => (
+                            <div key={w.start} style={{ width: CW }} className="shrink-0 border-l border-surface-border/40" title={tip(w)} />
+                          ))}
+                          <svg className="pointer-events-none absolute top-0" style={{ left: LABEL_W, width: weeks.length * CW, height: RPE_H }} aria-hidden>
+                            {segments.map((seg, k) => (
+                              <polyline
+                                key={k}
+                                points={seg.map((p) => `${p.i * CW + CW / 2},${rpeY(p.v)}`).join(' ')}
+                                fill="none"
+                                stroke="rgb(var(--ink-primary))"
+                                strokeWidth={1.5}
+                              />
+                            ))}
+                            {pts.map((p) => (
+                              <g key={p.i}>
+                                <circle cx={p.i * CW + CW / 2} cy={rpeY(p.v)} r={2.5} fill="rgb(var(--ink-primary))" />
+                                <text x={p.i * CW + CW / 2} y={RPE_H - 2} textAnchor="middle" fontSize={9} fill="rgb(var(--ink-muted))">
+                                  {String(p.v).replace('.', ',')}
+                                </text>
+                              </g>
+                            ))}
+                          </svg>
+                        </div>
+                      </>
+                    )
+                  })()}
 
                   {laneLabel('Rutinas')}
                   <div className="relative" style={{ height: routineLaneCount * LANE_H + 2 }}>

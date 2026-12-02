@@ -35,3 +35,4 @@ Documento: «CORRECIONES EN APP.docx» (un aviso nuevo + respuestas a las 3 preg
     5. Un nivel se completa al terminar todas las semanas de una rutina: cada rutina es un mesociclo.
     6. Los nombres de los niveles los pone él (editables por el entrenador).
   - 2026-12-02 · parte 1 hecha: MEV, MAV (desde–hasta) y MRV por grupo muscular en cada etapa del calendario (editor del bloque, con «Copiar de» la etapa anterior). El panel de volumen de la rutina compara cada semana con la etapa en la que cae. SQL: 20261202120000_macrocycle_volume_landmarks.sql. Faltan la línea general (parte 2) y el mapa de niveles del alumno (parte 3).
+  - 2026-12-02 · parte 2 hecha: el calendario anual suma, debajo de los bloques, las filas «Vol.» (series planificadas por semana, en el color de la etapa) y «RPE» (promedio planificado por serie, en línea). Las anotaciones siguen en cada bloque. Sin SQL. Falta el mapa de niveles (parte 3).
