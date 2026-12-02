@@ -252,7 +252,7 @@ export function BlockCard({
       </div>
 
       {expanded && (
-        <div className="px-4 pb-4 space-y-3">
+        <div className={cn('px-4 pb-4 space-y-3', IS_V2 && 'max-sm:px-2 max-sm:pb-2')}>
           {cyclePhases.length > 0 ? (
             <div className="space-y-1.5" onClick={(e) => e.stopPropagation()}>
               {cyclePhases.map((p) => (

@@ -184,7 +184,7 @@ export function RoutineHeaderActions(p: Props) {
             type="button"
             onClick={p.onWhatsApp}
             disabled={p.sendingWa || !p.canSendWa}
-            className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-xs font-medium transition-colors disabled:opacity-50 bg-surface-elevated text-ink-primary hover:bg-surface-border/60 [&_svg]:text-emerald-600 dark:[&_svg]:text-emerald-400"
+            className={cn('flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-xs font-medium transition-colors disabled:opacity-50 bg-surface-elevated text-ink-primary hover:bg-surface-border/60 [&_svg]:text-emerald-600 dark:[&_svg]:text-emerald-400', IS_V2 && 'max-sm:hidden')}
             title={
               IS_V2
                 ? 'Le llega el link de la rutina para verla en el celu, sin cuenta, con el feedback de la semana.'
@@ -200,6 +200,7 @@ export function RoutineHeaderActions(p: Props) {
             disabled={p.generatingPdf}
             className={cn(
               'flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-xs font-medium transition-colors disabled:opacity-50',
+              IS_V2 && 'max-sm:hidden',
               p.generatingPdf ? 'bg-brand-primary/12 text-brand-primary' : 'bg-surface-elevated text-ink-secondary hover:text-ink-primary',
             )}
             title="Generar PDF"
@@ -230,6 +231,17 @@ export function RoutineHeaderActions(p: Props) {
             {p.hasStudent ? <MenuItem icon={<CalendarRange />} onClick={() => run(p.onMacro)}>Calendario</MenuItem> : null}
             {!p.isLibrary ? (
               <div className={IS_V2 ? 'sm:hidden' : undefined}>
+                {/* v2 · En el celular WhatsApp y PDF bajan al menú para que entre el nombre del alumno arriba. */}
+                {IS_V2 ? (
+                  <>
+                    <MenuItem icon={p.sendingWa ? <Spinner /> : <WhatsAppIcon />} disabled={p.sendingWa || !p.canSendWa} onClick={() => run(p.onWhatsApp)}>
+                      Enviar por WhatsApp
+                    </MenuItem>
+                    <MenuItem icon={p.generatingPdf ? <Spinner /> : <FileText />} disabled={p.generatingPdf} onClick={() => run(p.onPdf)}>
+                      Generar PDF
+                    </MenuItem>
+                  </>
+                ) : null}
                 <MenuItem icon={p.completed ? <RefreshCw /> : <CheckCircle2 />} onClick={() => run(p.onToggleCompleted)}>
                   {p.completed ? 'Reactivar rutina' : 'Marcar rutina realizada'}
                 </MenuItem>

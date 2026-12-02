@@ -223,7 +223,7 @@ export function DayCard({
       </div>
 
       {expanded && (
-        <div className="px-3 pb-3 space-y-2 border-t border-surface-border pt-2">
+        <div className={cn('px-3 pb-3 space-y-2 border-t border-surface-border pt-2', IS_V2 && 'max-sm:px-1.5 max-sm:pb-1.5')}>
           {dayLog && (dayLog.status || hasCheckin(dayLog)) ? (
             <div className="space-y-1 rounded-lg bg-surface-card px-2.5 py-2 text-2xs text-ink-secondary">
               {dayLog.status === 'done' ? (
@@ -442,10 +442,10 @@ export function DayCard({
           })}
 
           {/* Acciones del día */}
-          <div className="flex gap-2 pt-1">
+          <div className={cn('flex gap-2 pt-1', IS_V2 && 'max-sm:flex-wrap')}>
             <button
               onClick={onAddExercise}
-              className="flex-1 flex items-center justify-center gap-2 text-xs text-ink-muted hover:text-brand-primary py-1.5 border border-dashed border-surface-border rounded-lg hover:border-brand-primary/50 transition-colors"
+              className={cn('flex-1 flex items-center justify-center gap-2 text-xs text-ink-muted hover:text-brand-primary py-1.5 border border-dashed border-surface-border rounded-lg hover:border-brand-primary/50 transition-colors', IS_V2 && 'max-sm:basis-full')}
             >
               <Plus className="h-3 w-3" /> Agregar ejercicio
             </button>

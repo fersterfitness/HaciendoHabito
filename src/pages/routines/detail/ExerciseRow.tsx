@@ -15,6 +15,7 @@ import { BORG_LABELS, useExerciseFeedback } from '@/lib/routine/studentTrainingL
 import { formatDate } from '@/lib/utils'
 import { COACH_NOTE_MAX, coachNoteKey, saveCoachNote, useCoachNotes } from '@/lib/routine/coachNotes'
 import { CoachNoteItemsField } from './CoachNoteItemsField'
+import { ActionMenuV2, type ActionMenuItem } from '@/components/v2/ActionMenuV2'
 import toast from 'react-hot-toast'
 
 export function ExerciseRow({ exercise, onUpdate, onApplyMethodWeekPlan, onApplyMethodWeekPlanAllDays, onDelete, onMoveUp, onMoveDown, onReplace, rmKg, canCombine, onCombineWithNext, isSeparable, onSeparate }: {
@@ -204,9 +205,9 @@ export function ExerciseRow({ exercise, onUpdate, onApplyMethodWeekPlan, onApply
   }
 
   return (
-    <div className="bg-surface-card rounded-xl p-3 space-y-2">
+    <div className={cn('bg-surface-card rounded-xl p-3 space-y-2', IS_V2 && 'max-sm:p-2.5')}>
       <div className="flex items-center gap-2">
-        <GripVertical className="h-3.5 w-3.5 text-ink-muted shrink-0" />
+        <GripVertical className={cn('h-3.5 w-3.5 text-ink-muted shrink-0', IS_V2 && 'max-sm:hidden')} />
         <span className="flex-1 text-xs font-semibold text-ink-primary truncate">
           {exercise.exercise?.name ?? 'Ejercicio'}
         </span>
@@ -216,10 +217,11 @@ export function ExerciseRow({ exercise, onUpdate, onApplyMethodWeekPlan, onApply
           </span>
         ) : null}
         {exercise.exercise?.muscle_group && (
-          <span className="text-3xs text-ink-muted shrink-0">
+          <span className={cn('text-3xs text-ink-muted shrink-0', IS_V2 && 'max-sm:hidden')}>
             {(exercise.exercise.muscle_group as unknown as { name: string }).name}
           </span>
         )}
+        <span className={cn('contents', IS_V2 && 'max-sm:hidden')}>
         {isSeparable && (
           <button
             onClick={onSeparate}
@@ -257,6 +259,24 @@ export function ExerciseRow({ exercise, onUpdate, onApplyMethodWeekPlan, onApply
         <Button variant="ghost" size="iconSm" onClick={onDelete} className="-m-1.5 text-ink-muted hover:bg-status-expired/10 hover:text-status-expired">
           <Trash2 className="h-3 w-3" />
         </Button>
+        </span>
+        {IS_V2 ? (
+          // En el celular los íconos se comían el nombre del ejercicio: van al menú «…».
+          <span className="sm:hidden">
+          <ActionMenuV2
+            label={`Acciones de ${exercise.exercise?.name ?? 'este ejercicio'}`}
+            items={[
+              ...(onReplace ? [{ label: 'Cambiar ejercicio', icon: <RefreshCw />, hint: 'Se mantienen series, reps y prescripción', onClick: onReplace }] : []),
+              ...(onMoveUp ? [{ label: 'Subir', icon: <ArrowUp />, onClick: onMoveUp }] : []),
+              ...(onMoveDown ? [{ label: 'Bajar', icon: <ArrowDown />, onClick: onMoveDown }] : []),
+              ...(canCombine && onCombineWithNext ? [{ label: 'Combinar con el siguiente', icon: <Link2 />, onClick: onCombineWithNext }] : []),
+              ...(isSeparable && onSeparate ? [{ label: 'Separar del circuito', icon: <Unlink />, onClick: onSeparate }] : []),
+              'divider',
+              { label: 'Quitar ejercicio', icon: <Trash2 />, danger: true, onClick: onDelete },
+            ] satisfies ActionMenuItem[]}
+          />
+          </span>
+        ) : null}
       </div>
 
       {studentLogs.length > 0 ? <StudentLogLine logs={studentLogs} prescribedKg={exercise.weight_kg} barKg={barKg} /> : null}
@@ -611,7 +631,7 @@ function FoldToggle({ open, onToggle, label, hint }: { open: boolean; onToggle: 
     >
       <ChevronDown className={cn('h-3 w-3 shrink-0 transition-transform', !open && '-rotate-90')} aria-hidden />
       <span className="font-semibold">{label}</span>
-      {!open ? <span className="truncate text-ink-muted">· {hint}</span> : null}
+      {!open ? <span className="truncate text-ink-muted max-sm:hidden">· {hint}</span> : null}
     </Button>
   )
 }
