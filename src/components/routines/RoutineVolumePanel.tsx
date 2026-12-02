@@ -27,6 +27,9 @@ import { painMuscles } from '@/lib/volume/painMuscles'
 import { VolumeBodyMap, type BodyPain } from '@/components/routines/volumeBody/VolumeBodyMap'
 import { bodySexOf } from '@/components/nutrition/body2d/zones'
 import { loadPainEvents, painInRange, type PainEvent } from '@/lib/checkIn/painEvents'
+import { applyLandmarks, hasLandmarks, landmarkText, type VolumeLandmarks } from '@/lib/volume/landmarks'
+import { loadPlanBlocks, type PlanBlock } from '@/lib/macrocycle/macrocycleData'
+import { blockColor, weekStartDates } from '@/lib/macrocycle/macrocycle'
 import {
   buildSessionVolume,
   computeWeekVolume,
@@ -76,6 +79,8 @@ type Props = {
   studentName?: string | null
   /** v2 · Para dibujar el cuerpo que corresponde en el mapa muscular. */
   studentGender?: 'M' | 'F' | 'otro' | null
+  /** Inicio de la rutina: ubica cada semana en las etapas del macrociclo (MEV, MAV y MRV por etapa). */
+  routineStart?: string | null
 }
 
 const STATUS_COLOR = VOLUME_STATUS_COLOR
@@ -98,10 +103,11 @@ const fmt = (n: number | undefined) => (n ? String(round1(n)).replace('.', ',') 
 
 // ─── Gráfico de barras por músculo ───────────────────────────────────────────
 
-function VolumeChart({ week, settings }: { week: WeekVolume; settings: VolumeSettings }) {
+function VolumeChart({ week, settings, landmarks }: { week: WeekVolume; settings: VolumeSettings; landmarks?: VolumeLandmarks | null }) {
   const data = VOLUME_MUSCLES.map((m) => {
     const target = muscleTarget(settings, m.id)
     return {
+      landmark: landmarkText(landmarks?.[m.id]),
       label: m.short,
       name: m.label,
       ponderadas: week.weighted[m.id],
@@ -124,8 +130,9 @@ function VolumeChart({ week, settings }: { week: WeekVolume; settings: VolumeSet
               formatLabel={(_, p) => String((p[0]?.payload as { name?: string } | undefined)?.name ?? '')}
               formatValue={(v) => `${String(round1(v)).replace('.', ',')} series`}
               footer={(p) => {
-                const row = p[0]?.payload as { status: VolumeStatus; target: { min: number; max: number } } | undefined
-                return row ? `Rango ${row.target.min}–${row.target.max} · ${STATUS_LABEL[row.status]}` : null
+                const row = p[0]?.payload as { status: VolumeStatus; target: { min: number; max: number }; landmark: string } | undefined
+                if (!row) return null
+                return `${row.landmark || `Rango ${row.target.min}–${row.target.max}`} · ${STATUS_LABEL[row.status]}`
               }}
             />
           }
@@ -153,12 +160,15 @@ function MesocycleTable({
   weeks,
   labels,
   settings,
+  settingsByWeek,
   selected,
   onSelect,
 }: {
   weeks: WeekVolume[]
   labels: string[]
   settings: VolumeSettings
+  /** Rango de cada semana (cambia si la semana cae en una etapa con MEV/MRV propios). */
+  settingsByWeek: VolumeSettings[]
   selected: number
   onSelect: (i: number) => void
 }) {
@@ -187,13 +197,13 @@ function MesocycleTable({
         </thead>
         <tbody>
           {VOLUME_MUSCLES.map((m) => {
-            const target = muscleTarget(settings, m.id)
+            const target = muscleTarget(settingsByWeek[selected] ?? settings, m.id)
             return (
               <tr key={m.id}>
                 <td className="sticky left-0 border-t border-surface-border/60 bg-surface-card px-2 py-1 font-medium text-ink-secondary">{m.label}</td>
                 {weeks.map((w, i) => {
                   const v = w.weighted[m.id]
-                  const st = volumeStatus(v, target)
+                  const st = volumeStatus(v, muscleTarget(settingsByWeek[i] ?? settings, m.id))
                   return (
                     <td key={i} className="border-t border-surface-border/60 px-1 py-1 text-center">
                       <span className={cn('inline-block min-w-[2.6rem] rounded-md px-1.5 py-0.5 tabular-nums', STATUS_CELL[st], i === selected && 'ring-1 ring-brand-primary/50')}>
@@ -760,6 +770,7 @@ export function RoutineVolumePanel({
   studentId = null,
   studentName = null,
   studentGender = null,
+  routineStart = null,
 }: Props) {
   const [data, setData] = useState<VolumeData | null>(null)
   const [pains, setPains] = useState<PainEvent[]>([])
@@ -769,14 +780,17 @@ export function RoutineVolumePanel({
   const [weekIdx, setWeekIdx] = useState(0)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [savingId, setSavingId] = useState<string | null>(null)
+  const [stages, setStages] = useState<PlanBlock[]>([])
 
   const reload = useCallback(async (selectId?: string) => {
-    const [next, painList] = await Promise.all([
+    const [next, painList, stageRes] = await Promise.all([
       loadVolumeData(studentId),
       studentId ? loadPainEvents(studentId).catch(() => [] as PainEvent[]) : Promise.resolve([] as PainEvent[]),
+      studentId ? loadPlanBlocks(studentId).catch(() => ({ blocks: [] as PlanBlock[] })) : Promise.resolve({ blocks: [] as PlanBlock[] }),
     ])
     setData(next)
     setPains(painList)
+    setStages(stageRes.blocks.filter((b) => hasLandmarks(b.volume_landmarks)))
     setProfileId((prev) => {
       const wanted = selectId ?? prev
       if (wanted && next.profiles.some((p) => p.id === wanted)) return wanted
@@ -819,15 +833,32 @@ export function RoutineVolumePanel({
   const safeIdx = Math.min(weekIdx, Math.max(0, weeks.length - 1))
   const week = weeks[safeIdx]
 
+  // Etapa del macrociclo en la que cae cada semana (solo las que tienen MEV/MAV/MRV cargados).
+  const weekStages = useMemo(() => {
+    const starts = routineStart ? weekStartDates(routineStart, sortedBlocks) : null
+    return sortedBlocks.map((b) => {
+      const start = starts?.get(b.id) ?? b.start_date
+      if (!start) return null
+      return (
+        stages
+          .filter((st) => st.start_date <= start && st.end_date >= start)
+          .sort((a, c) => c.start_date.localeCompare(a.start_date))[0] ?? null
+      )
+    })
+  }, [sortedBlocks, stages, routineStart])
+  const settingsByWeek = useMemo(() => weekStages.map((st) => applyLandmarks(settings, st?.volume_landmarks)), [weekStages, settings])
+  const stage = weekStages[safeIdx] ?? null
+  const weekSettings = settingsByWeek[safeIdx] ?? settings
+
   const sessions = useMemo(() => buildSessionVolume(weeks), [weeks])
 
   // v2 · Mapa muscular de la semana: estado por músculo y molestias ubicadas en el músculo que nombró el alumno.
   const bodyStatus = useMemo(
     () =>
       week
-        ? (Object.fromEntries(MUSCLE_IDS.map((id) => [id, volumeStatus(week.weighted[id], muscleTarget(settings, id))])) as Record<MuscleId, VolumeStatus>)
+        ? (Object.fromEntries(MUSCLE_IDS.map((id) => [id, volumeStatus(week.weighted[id], muscleTarget(weekSettings, id))])) as Record<MuscleId, VolumeStatus>)
         : null,
-    [week, settings],
+    [week, weekSettings],
   )
   const bodyPains: BodyPain[] = useMemo(
     () =>
@@ -857,7 +888,7 @@ export function RoutineVolumePanel({
   const counts = week
     ? MUSCLE_IDS.reduce(
         (acc, id) => {
-          acc[volumeStatus(week.weighted[id], muscleTarget(settings, id))] += 1
+          acc[volumeStatus(week.weighted[id], muscleTarget(weekSettings, id))] += 1
           return acc
         },
         { none: 0, low: 0, ok: 0, high: 0 } as Record<VolumeStatus, number>,
@@ -971,6 +1002,16 @@ export function RoutineVolumePanel({
                 </div>
               ) : null}
 
+              {stage ? (
+                <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-surface-border bg-surface-card px-3 py-2.5 text-xs text-ink-secondary">
+                  <span className="h-2.5 w-6 shrink-0 rounded" style={{ background: blockColor(stage.block_type, stage.color) }} aria-hidden />
+                  <span>
+                    <span className="font-semibold text-ink-primary">Etapa: {stage.title}.</span> Esta semana se compara con el MEV y el MRV que cargaste para
+                    la etapa en el macrociclo ({Object.keys(stage.volume_landmarks ?? {}).length} grupos); el resto usa el perfil «{profile.name}».
+                  </span>
+                </div>
+              ) : null}
+
               {week.unmapped.length ? (
                 <div className="hh-alert hh-alert-warning flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs text-ink-secondary">
                   <span className="hh-alert-icon h-7 w-7 shrink-0" aria-hidden>
@@ -996,7 +1037,7 @@ export function RoutineVolumePanel({
                     sex={bodySex}
                     weighted={week.weighted}
                     status={bodyStatus}
-                    targetOf={(m) => muscleTarget(settings, m)}
+                    targetOf={(m) => muscleTarget(weekSettings, m)}
                     pains={bodyPains}
                   />
                 </section>
@@ -1008,13 +1049,14 @@ export function RoutineVolumePanel({
                     <h3 className="text-sm font-semibold text-ink-primary">Volumen de {labels[safeIdx]}</h3>
                     <p className="text-3xs text-ink-muted">
                       Barra de color: ponderadas · gris: brutas · franja verde: rango {settings.targetMin}–{settings.targetMax}
+                      {stage ? ' · el color usa el MEV y MRV de la etapa' : ''}
                     </p>
                   </div>
-                  <VolumeChart week={week} settings={settings} />
+                  <VolumeChart week={week} settings={weekSettings} landmarks={stage?.volume_landmarks} />
                 </section>
                 <section className="rounded-2xl border border-surface-border/90 bg-surface-card p-4 shadow-card">
                   <h3 className="mb-2 text-sm font-semibold text-ink-primary">Progresión del mesociclo</h3>
-                  <MesocycleTable weeks={weeks} labels={labels} settings={settings} selected={safeIdx} onSelect={setWeekIdx} />
+                  <MesocycleTable weeks={weeks} labels={labels} settings={settings} settingsByWeek={settingsByWeek} selected={safeIdx} onSelect={setWeekIdx} />
                 </section>
               </div>
 

@@ -65,6 +65,7 @@ import {
   type PlanBlock,
 } from '@/lib/macrocycle/macrocycleData'
 import { computeWeekVolume, overloadedMuscles, VOLUME_MUSCLES, type MuscleId } from '@/lib/volume/trainingVolume'
+import { hasLandmarks, LANDMARK_FIELDS, landmarkIssue, type Landmark, type VolumeLandmarks } from '@/lib/volume/landmarks'
 
 /** v2 · «Hombro → Deltoides»: el músculo de la molestia, si se reconoce en lo que escribió el alumno. */
 function painMuscleText(note: string): string {
@@ -97,6 +98,7 @@ type Draft = {
   start_date: string
   end_date: string
   notes: string
+  volume_landmarks?: VolumeLandmarks | null
 }
 
 type Drag = { id: string; mode: 'move' | 'start' | 'end'; x0: number; dx: number; copy: boolean }
@@ -134,6 +136,122 @@ function fmtLong(date: string): string {
   return `${d}/${m}/${y}`
 }
 
+// ─── MEV · MAV · MRV de la etapa ──────────────────────────────────────────────
+
+const EMPTY_LANDMARK: Landmark = { mev: null, mav_min: null, mav_max: null, mrv: null }
+
+function LandmarksEditor({
+  value,
+  onChange,
+  previous,
+}: {
+  value: VolumeLandmarks
+  onChange: (v: VolumeLandmarks) => void
+  /** Valores de la etapa anterior del alumno, para copiarlos. */
+  previous?: { title: string; landmarks: VolumeLandmarks } | null
+}) {
+  const loaded = Object.keys(value).length
+  const [open, setOpen] = useState(loaded > 0)
+  const set = (id: MuscleId, key: keyof Landmark, raw: string) => {
+    const num = raw.trim() === '' ? null : Number(raw.replace(',', '.'))
+    const cur = { ...EMPTY_LANDMARK, ...value[id], [key]: num != null && Number.isFinite(num) ? num : null }
+    const next = { ...value }
+    if (cur.mev == null && cur.mav_min == null && cur.mav_max == null && cur.mrv == null) delete next[id]
+    else next[id] = cur
+    onChange(next)
+  }
+  return (
+    <div className="mt-4 rounded-xl border border-surface-border/80">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left"
+        aria-expanded={open}
+      >
+        <span>
+          <span className="block text-2xs font-semibold text-ink-secondary">Volumen por grupo muscular · MEV, MAV y MRV</span>
+          <span className="block text-3xs text-ink-muted">
+            Series semanales para esta etapa.{' '}
+            {loaded
+              ? `${loaded} grupo${loaded === 1 ? '' : 's'} cargado${loaded === 1 ? '' : 's'}.`
+              : 'Opcional: lo que no cargues usa el rango del perfil de volumen.'}
+          </span>
+        </span>
+        <ChevronRight className={cn('h-4 w-4 shrink-0 text-ink-muted transition-transform', open && 'rotate-90')} />
+      </button>
+      {open ? (
+        <div className="border-t border-surface-border/80 px-3 pb-3 pt-2">
+          {previous || loaded ? (
+            <div className="mb-2 flex flex-wrap items-center gap-2">
+              {previous ? (
+                <Button type="button" size="sm" variant="secondary" onClick={() => onChange({ ...previous.landmarks })}>
+                  <Copy className="h-3.5 w-3.5" /> Copiar de «{previous.title}»
+                </Button>
+              ) : null}
+              {loaded ? (
+                <Button type="button" size="sm" variant="ghost" onClick={() => onChange({})}>
+                  Vaciar
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[420px] border-separate border-spacing-0 text-2xs">
+              <thead>
+                <tr>
+                  <th className="px-1.5 py-1 text-left font-semibold text-ink-muted">Grupo muscular</th>
+                  {LANDMARK_FIELDS.map((f) => (
+                    <th key={f.key} className="px-1 py-1 text-center font-semibold text-ink-muted" title={f.hint}>
+                      {f.label}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {VOLUME_MUSCLES.map((m) => {
+                  const l = value[m.id]
+                  const issue = landmarkIssue(l)
+                  return (
+                    <tr key={m.id}>
+                      <td className="border-t border-surface-border/60 px-1.5 py-1 font-medium text-ink-secondary">
+                        {m.label}
+                        {issue ? (
+                          <span className="ml-1.5 text-status-expired" title={issue}>
+                            <AlertTriangle className="inline h-3 w-3" aria-label={issue} />
+                          </span>
+                        ) : null}
+                      </td>
+                      {LANDMARK_FIELDS.map((f) => (
+                        <td key={f.key} className="border-t border-surface-border/60 px-1 py-1 text-center">
+                          <input
+                            type="number"
+                            inputMode="decimal"
+                            min={0}
+                            max={60}
+                            step={1}
+                            value={l?.[f.key] ?? ''}
+                            onChange={(e) => set(m.id, f.key, e.target.value)}
+                            placeholder="–"
+                            aria-label={`${f.label} de ${m.label}`}
+                            className={cn(controlSmClassName, 'h-7 w-14 px-1.5 text-center tabular-nums')}
+                          />
+                        </td>
+                      ))}
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-2 text-3xs text-ink-muted">
+            En el panel de volumen de la rutina, las semanas de esta etapa se comparan con estos valores: debajo del MEV, bajo; pasado el MRV, por encima.
+          </p>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 // ─── Editor de bloque propio ────────────────────────────────────────────────
 
 function PlanEditor({
@@ -146,6 +264,7 @@ function PlanEditor({
   onCopyNext,
   overlapCount = 0,
   onDeleteOverlapping,
+  previousLandmarks,
 }: {
   draft: Draft
   saving: boolean
@@ -157,6 +276,7 @@ function PlanEditor({
   /** Bloques ya marcados dentro de los días seleccionados (para borrarlos de una). */
   overlapCount?: number
   onDeleteOverlapping?: () => void
+  previousLandmarks?: { title: string; landmarks: VolumeLandmarks } | null
 }) {
   const [confirmDelete, setConfirmDelete] = useState(false)
   const phaseTypes = usePhaseTypes()
@@ -244,6 +364,14 @@ function PlanEditor({
         </label>
       </div>
 
+      {draft.volume_landmarks !== undefined ? (
+        <LandmarksEditor
+          value={draft.volume_landmarks ?? {}}
+          onChange={(v) => onChange({ ...draft, volume_landmarks: v })}
+          previous={previousLandmarks}
+        />
+      ) : null}
+
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap gap-2">
           {onDelete ? (
@@ -303,6 +431,9 @@ export function MacrocycleCalendarPanel({ open, onClose, studentId, studentName,
   const [year, setYear] = useState(new Date().getFullYear())
   const [routines, setRoutines] = useState<MacroRoutine[] | null>(null)
   const [plans, setPlans] = useState<PlanBlock[]>([])
+  const [landmarksReady, setLandmarksReady] = useState(false)
+  // Etapa nueva: con la migración dic2, arranca con MEV/MAV/MRV vacíos para poder cargarlos.
+  const newLandmarks = landmarksReady ? { volume_landmarks: {} as VolumeLandmarks } : {}
   const [plansReady, setPlansReady] = useState(true)
   const [deleted, setDeleted] = useState<DeletedRoutine[]>([])
   const [pains, setPains] = useState<PainEvent[]>([])
@@ -340,6 +471,7 @@ export function MacrocycleCalendarPanel({ open, onClose, studentId, studentName,
       setTrained(trainedDays)
       setChecked((prev) => new Set([...prev].filter((id) => planRes.blocks.some((b) => b.id === id))))
       setPlans(planRes.blocks)
+      setLandmarksReady(planRes.landmarksReady)
       setPlansReady(planRes.ready)
       setDeleted(deletedList)
       const profile = volume.profiles.find((p) => p.is_default) ?? volume.profiles[0] ?? FACTORY_PROFILE
@@ -483,7 +615,7 @@ export function MacrocycleCalendarPanel({ open, onClose, studentId, studentName,
         return
       }
       setSelectedId(null)
-      setDraft({ title: '', block_type: null, color: null, start_date: start, end_date: end, notes: '' })
+      setDraft({ title: '', block_type: null, color: null, start_date: start, end_date: end, notes: '', ...newLandmarks })
     }
     window.addEventListener('pointerup', up)
     return () => window.removeEventListener('pointerup', up)
@@ -493,7 +625,7 @@ export function MacrocycleCalendarPanel({ open, onClose, studentId, studentName,
   function openPlan(p: PlanBlock) {
     setRange(null)
     setSelectedId(p.id)
-    setDraft({ id: p.id, title: p.title, block_type: p.block_type, color: p.color, start_date: p.start_date, end_date: p.end_date, notes: p.notes ?? '' })
+    setDraft({ id: p.id, title: p.title, block_type: p.block_type, color: p.color, start_date: p.start_date, end_date: p.end_date, notes: p.notes ?? '', volume_landmarks: p.volume_landmarks })
   }
 
   function selectItem(item: Item) {
@@ -536,7 +668,7 @@ export function MacrocycleCalendarPanel({ open, onClose, studentId, studentName,
     }
     setSelectedId(null)
     setRange({ anchor: weekStart, current: end })
-    setDraft({ title: '', block_type: null, color: null, start_date: weekStart, end_date: end, notes: '' })
+    setDraft({ title: '', block_type: null, color: null, start_date: weekStart, end_date: end, notes: '', ...newLandmarks })
   }
 
   const rangeStart = range ? minYmd(range.anchor, range.current) : null
@@ -656,6 +788,7 @@ export function MacrocycleCalendarPanel({ open, onClose, studentId, studentName,
       start_date: newStart,
       end_date: shiftYmd(newStart, len)!,
       notes: p.notes,
+      volume_landmarks: p.volume_landmarks,
     })
     setBusy(false)
     if (error) {
@@ -964,7 +1097,7 @@ export function MacrocycleCalendarPanel({ open, onClose, studentId, studentName,
                 const start = today
                 setSelectedId(null)
                 setRange(null)
-                setDraft({ title: '', block_type: null, color: null, start_date: start, end_date: shiftYmd(start, 27)!, notes: '' })
+                setDraft({ title: '', block_type: null, color: null, start_date: start, end_date: shiftYmd(start, 27)!, notes: '', ...newLandmarks })
               }}
             >
               <Plus className="h-3.5 w-3.5" /> Nuevo bloque
@@ -1210,6 +1343,12 @@ export function MacrocycleCalendarPanel({ open, onClose, studentId, studentName,
                   onDeleteOverlapping={() =>
                     void removePlans(plans.filter((p) => p.start_date <= draftEnd! && p.end_date >= draftStart!).map((p) => p.id))
                   }
+                  previousLandmarks={(() => {
+                    const prev = plans
+                      .filter((p) => p.id !== draft.id && p.end_date < draftStart! && hasLandmarks(p.volume_landmarks))
+                      .sort((a, b) => b.end_date.localeCompare(a.end_date))[0]
+                    return prev ? { title: prev.title, landmarks: prev.volume_landmarks! } : null
+                  })()}
                   onCopyNext={
                     draft.id
                       ? () => {

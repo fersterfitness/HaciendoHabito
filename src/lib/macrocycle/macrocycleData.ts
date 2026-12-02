@@ -1,3 +1,4 @@
+import { hasLandmarks, normalizeLandmarks, type VolumeLandmarks } from '@/lib/volume/landmarks'
 import { supabase } from '@/lib/supabase'
 import { dayInsertPayload, exerciseInsertPayload } from '@/lib/routine/copyRoutineDay'
 import { dayOffset, phaseBlockTitle, shiftRoutineDates, shiftYmd, type BlockTypeId, type DatePatch } from '@/lib/macrocycle/macrocycle'
@@ -179,7 +180,12 @@ export type PlanBlock = {
   notes: string | null
   /** Semana de rutina que generó el bloque (fase elegida en la rutina). */
   routine_block_id?: string | null
+  /** MEV, MAV y MRV por grupo muscular en esta etapa (undefined = sin la migración). */
+  volume_landmarks?: VolumeLandmarks | null
 }
+
+export const LANDMARKS_SQL_HINT =
+  'Para guardar MEV, MAV y MRV falta correr en Supabase la migración 20261202120000_macrocycle_volume_landmarks.sql.'
 
 export const PLAN_SQL_HINT =
   'Falta ejecutar la migración 20261029120000_macrocycle_plan_blocks.sql en Supabase para guardar bloques del calendario.'
@@ -188,14 +194,21 @@ function planError(message: string): string {
   return /macrocycle_plan_blocks|does not exist|schema cache/i.test(message) ? PLAN_SQL_HINT : message
 }
 
-export async function loadPlanBlocks(studentId: string): Promise<{ blocks: PlanBlock[]; ready: boolean }> {
+export async function loadPlanBlocks(studentId: string): Promise<{ blocks: PlanBlock[]; ready: boolean; landmarksReady: boolean }> {
   const cols = 'id, student_id, title, block_type, color, start_date, end_date, notes'
   const query = (select: string) => supabase.from('macrocycle_plan_blocks').select(select).eq('student_id', studentId).order('start_date')
-  let { data, error } = await query(`${cols}, routine_block_id`)
-  // Sin la migración oct5 todavía no existe routine_block_id: se cargan igual.
+  let { data, error } = await query(`${cols}, routine_block_id, volume_landmarks`)
+  const landmarksReady = !error
+  // Sin las migraciones oct5 o dic2 faltan columnas: se cargan igual.
+  if (error) ({ data, error } = await query(`${cols}, routine_block_id`))
   if (error) ({ data, error } = await query(cols))
-  if (error) return { blocks: [], ready: false }
-  return { blocks: (data ?? []) as unknown as PlanBlock[], ready: true }
+  if (error) return { blocks: [], ready: false, landmarksReady: false }
+  const blocks = (data ?? []) as unknown as (PlanBlock & { volume_landmarks?: unknown })[]
+  return {
+    blocks: blocks.map((b) => (b.volume_landmarks === undefined ? b : { ...b, volume_landmarks: normalizeLandmarks(b.volume_landmarks) })),
+    ready: true,
+    landmarksReady,
+  }
 }
 
 /** Crea (sin id) o actualiza un bloque. Devuelve el id guardado. */
@@ -211,11 +224,24 @@ export async function savePlanBlock(
     end_date: block.start_date <= block.end_date ? block.end_date : block.start_date,
     notes: block.notes?.trim() || null,
     updated_at: new Date().toISOString(),
+    ...(block.volume_landmarks !== undefined
+      ? { volume_landmarks: hasLandmarks(block.volume_landmarks) ? normalizeLandmarks(block.volume_landmarks) : null }
+      : {}),
   }
-  const res = block.id
-    ? await supabase.from('macrocycle_plan_blocks').update(payload).eq('id', block.id).select('id').single()
-    : await supabase.from('macrocycle_plan_blocks').insert(payload).select('id').single()
-  if (res.error) return { id: null, error: planError(res.error.message) }
+  const write = (body: typeof payload) =>
+    block.id
+      ? supabase.from('macrocycle_plan_blocks').update(body).eq('id', block.id).select('id').single()
+      : supabase.from('macrocycle_plan_blocks').insert(body).select('id').single()
+  let res = await write(payload)
+  // Sin la migración dic2 y sin valores cargados: se guarda igual, sin la columna.
+  if (res.error && /volume_landmarks/i.test(res.error.message) && !hasLandmarks(block.volume_landmarks)) {
+    const { volume_landmarks: _omit, ...rest } = payload as typeof payload & { volume_landmarks?: unknown }
+    res = await write(rest as typeof payload)
+  }
+  if (res.error) {
+    const msg = /volume_landmarks/i.test(res.error.message) ? LANDMARKS_SQL_HINT : planError(res.error.message)
+    return { id: null, error: msg }
+  }
   return { id: (res.data as { id: string }).id, error: null }
 }
 

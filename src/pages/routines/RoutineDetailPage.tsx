@@ -1692,6 +1692,7 @@ export function RoutineDetailPage() {
         studentId={routine.student_id}
         studentName={routine.student?.full_name ?? null}
         studentGender={routine.student?.gender ?? null}
+        routineStart={routine.start_date ?? null}
       />
 
       <RoutineProgressionGuidePanel
