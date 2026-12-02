@@ -1312,7 +1312,10 @@ export function RoutineDetailPage() {
         {IS_V2 ? (
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl border border-surface-border bg-surface-card px-5 py-4">
             <div className="min-w-0 flex-1">
-              <p className="truncate text-[12px] text-ink-muted">{isLibrary ? 'Rutina preestablecida' : routine.name}</p>
+              <p className="truncate text-[12px] text-ink-muted">
+                {isLibrary ? 'Rutina preestablecida' : routine.name}
+                {(routine as { level_name?: string | null }).level_name ? ` · ${(routine as { level_name?: string | null }).level_name}` : ''}
+              </p>
               <h2 className="truncate text-[18px] font-semibold tracking-[-0.01em] text-ink-primary">
                 {isLibrary ? routine.name : (studentLabel ?? '—')}
               </h2>
@@ -1343,6 +1346,23 @@ export function RoutineDetailPage() {
                 ))}
               </select>
             )}
+            {/* v2: objetivo y aclaraciones dentro de la misma tarjeta (antes, una tarjeta aparte). */}
+            {routine.objective || routine.notes ? (
+              <dl className="grid w-full gap-x-6 gap-y-2 border-t border-surface-border pt-3 text-xs sm:grid-cols-[auto_1fr]">
+                {routine.objective ? (
+                  <>
+                    <dt className="text-ink-muted">Objetivo</dt>
+                    <dd className="whitespace-pre-wrap text-ink-primary">{routine.objective}</dd>
+                  </>
+                ) : null}
+                {routine.notes ? (
+                  <>
+                    <dt className="text-ink-muted">Aclaraciones</dt>
+                    <dd className="whitespace-pre-wrap text-ink-secondary">{routine.notes}</dd>
+                  </>
+                ) : null}
+              </dl>
+            ) : null}
           </div>
         ) : (
         <>
@@ -1414,7 +1434,7 @@ export function RoutineDetailPage() {
         )}
 
         {/* Objetivo */}
-        {(routine.objective || routine.notes) && (
+        {!IS_V2 && (routine.objective || routine.notes) && (
           <div className="bg-surface-card border border-surface-border rounded-2xl p-4 space-y-3 shadow-card">
             {routine.objective && (
               <div className="border-l-[3px] border-l-brand-primary pl-3">

@@ -1,7 +1,8 @@
 import { Button } from '@/components/ui/Button'
 import { controlSmClassName } from '@/lib/formControlClasses'
 import { useEffect, useState } from 'react'
-import { Trash2, GripVertical, Link2, Unlink, ArrowUp, ArrowDown, ExternalLink, RefreshCw } from 'lucide-react'
+import { Trash2, GripVertical, Link2, Unlink, ArrowUp, ArrowDown, ExternalLink, RefreshCw, ChevronDown } from 'lucide-react'
+import { IS_V2 } from '@/lib/uiVersion'
 import { useDebounce } from '@/hooks/useDebounce'
 import { cn } from '@/lib/utils'
 import { type ExerciseMeta, type SeriesPlanEntry, type WeightMode, parseExerciseMeta, buildExerciseTechnicalNotes, barKgOf, perSideKg, totalFromSideKg, weightModeOf, WEIGHT_MODE_LABEL } from '@/lib/routine/exerciseMeta'
@@ -56,6 +57,14 @@ export function ExerciseRow({ exercise, onUpdate, onApplyMethodWeekPlan, onApply
     setVideoUrl((exercise.video_url ?? '').trim())
   }, [exercise.id, exercise.exercise_id, exercise.video_url])
 
+  // v2: lo que se usa poco va plegado; se abre solo si ya tiene algo cargado.
+  const [planOpen, setPlanOpen] = useState(
+    () => !IS_V2 || (initialMeta.meta.seriesPlan ?? []).some((s) => !!(s.pct?.trim() || s.reps?.trim() || s.rpeRir?.trim())),
+  )
+  const [moreOpen, setMoreOpen] = useState(
+    () => !IS_V2 || !!(initialMeta.meta.percent1rm || (exercise.video_url ?? '').trim() || weightModeOf(initialMeta.meta) !== 'total'),
+  )
+
   const libraryVideo = (exercise.exercise?.video_url ?? '').trim()
   const effectiveVideo = videoUrl || libraryVideo
 
@@ -104,204 +113,21 @@ export function ExerciseRow({ exercise, onUpdate, onApplyMethodWeekPlan, onApply
     )
   }
 
-  return (
-    <div className="bg-surface-card rounded-xl p-3 space-y-2">
-      <div className="flex items-center gap-2">
-        <GripVertical className="h-3.5 w-3.5 text-ink-muted shrink-0" />
-        <span className="flex-1 text-xs font-semibold text-ink-primary truncate">
-          {exercise.exercise?.name ?? 'Ejercicio'}
-        </span>
-        {exercise.exercise?.muscle_group && (
-          <span className="text-3xs text-ink-muted shrink-0">
-            {(exercise.exercise.muscle_group as unknown as { name: string }).name}
-          </span>
-        )}
-        {isSeparable && (
-          <button
-            onClick={onSeparate}
-            title="Separar del circuito"
-            className="text-status-expiring/60 hover:text-status-expiring transition-colors"
-          >
-            <Unlink className="h-3 w-3" />
-          </button>
-        )}
-        {canCombine && (
-          <button
-            onClick={onCombineWithNext}
-            title="Combinar con siguiente"
-            className="text-ink-muted hover:text-brand-primary transition-colors"
-          >
-            <Link2 className="h-3 w-3" />
-          </button>
-        )}
-        {onReplace && (
-          <button
-            type="button"
-            onClick={onReplace}
-            title="Cambiar ejercicio (se mantienen series, reps y prescripción)"
-            className="text-ink-muted hover:text-brand-primary transition-colors shrink-0"
-          >
-            <RefreshCw className="h-3 w-3" />
-          </button>
-        )}
-        <Button variant="ghost" size="iconSm" onClick={onMoveUp} title="Subir" className="-m-1.5 text-ink-muted">
-          <ArrowUp className="h-3 w-3" />
-        </Button>
-        <Button variant="ghost" size="iconSm" onClick={onMoveDown} title="Bajar" className="-m-1.5 text-ink-muted">
-          <ArrowDown className="h-3 w-3" />
-        </Button>
-        <Button variant="ghost" size="iconSm" onClick={onDelete} className="-m-1.5 text-ink-muted hover:bg-status-expired/10 hover:text-status-expired">
-          <Trash2 className="h-3 w-3" />
-        </Button>
-      </div>
+  function onNotesChange(v: string) {
+    setNotes(v)
+    const baseMeta = parseExerciseMeta(exercise.technical_notes).meta
+    const technicalNotes = buildExerciseTechnicalNotes(v, {
+      ...baseMeta,
+      restText: restText || undefined,
+      rpeText: rpeText || undefined,
+      percent1rm: percent1rm || undefined,
+    })
+    save({ technical_notes: technicalNotes || null })
+  }
 
-      {studentLogs.length > 0 ? <StudentLogLine logs={studentLogs} prescribedKg={exercise.weight_kg} barKg={barKg} /> : null}
-      {studentFeedback && (studentFeedback.note || studentFeedback.effort != null) ? (
-        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 rounded-lg bg-pastel-butter px-2.5 py-1.5 text-2xs text-pastel-butter-ink hh-pastel">
-          <span className="font-semibold">Dijo el alumno</span>
-          {studentFeedback.effort != null ? (
-            <span className="tabular-nums" title={`Escala de Borg: ${BORG_LABELS[studentFeedback.effort]}`}>
-              Esfuerzo {studentFeedback.effort}/10
-            </span>
-          ) : null}
-          {studentFeedback.note ? <span className="whitespace-pre-line">«{studentFeedback.note}»</span> : null}
-        </div>
-      ) : null}
-
-      <CoachNoteField exerciseName={exercise.exercise?.name ?? null} exerciseId={exercise.id} />
-
-      <div className="grid grid-cols-2 gap-1.5">
-        <div>
-          <label className="block text-3xs text-ink-muted mb-0.5">Series</label>
-          <input
-            type="number" min={0}
-            className={cn(controlSmClassName, 'w-full px-2 text-center')}
-            value={sets ?? ''}
-            onChange={(e) => {
-              const v = e.target.value === '' ? null : Number(e.target.value)
-              setSets(v); save({ sets: v })
-            }}
-          />
-        </div>
-        <div>
-          <label className="block text-3xs text-ink-muted mb-0.5">Reps por serie</label>
-          <input
-            type="text"
-            placeholder="ej: 8 / 6 / 5 · 30´´ · 1´"
-            title="Por tiempo: 30´´ son 30 segundos y 1´ es 1 minuto. El alumno lo ve tal cual."
-            className={cn(controlSmClassName, 'w-full px-2')}
-            value={reps}
-            onChange={(e) => { setReps(e.target.value); save({ reps_scheme: e.target.value || null }) }}
-          />
-        </div>
-      </div>
-
-      <TrainingMethodPicker
-        exercise={exercise}
-        onApply={(patch) => {
-          if (patch.reps_scheme != null) setReps(patch.reps_scheme)
-          if (patch.sets != null) setSets(patch.sets)
-          save(patch)
-        }}
-        onApplyWeekPlan={onApplyMethodWeekPlan}
-        onApplyWeekPlanAllDays={onApplyMethodWeekPlanAllDays}
-      />
-
-      <div className="grid grid-cols-3 gap-1.5">
-        <div>
-          <label className="block text-3xs text-ink-muted mb-0.5">Descanso</label>
-          <input
-            type="text"
-            placeholder="20'' / 2'"
-            className={cn(controlSmClassName, 'w-full px-2 text-center')}
-            value={restText}
-            onChange={(e) => {
-              const v = e.target.value
-              setRestText(v)
-              const parsed = parseRestToSeconds(v)
-              saveMeta({ restText: v || undefined, rpeText: rpeText || undefined, percent1rm: percent1rm || undefined }, { rest_seconds: parsed })
-            }}
-          />
-        </div>
-        <div>
-          <label className="block text-3xs text-ink-muted mb-0.5">Peso kg</label>
-          <input
-            type="number" min={0}
-            className={cn(controlSmClassName, 'w-full px-2 text-center')}
-            value={weight ?? ''}
-            onChange={(e) => {
-              const v = e.target.value === '' ? null : Number(e.target.value)
-              setWeight(v); save({ weight_kg: v })
-            }}
-          />
-        </div>
-        <div>
-          <label className="block text-3xs text-ink-muted mb-0.5">1 RM (100%)</label>
-          <div
-            className={cn(
-              'w-full rounded-lg px-2 py-1.5 border text-xs text-center font-semibold tabular-nums',
-              rmKg != null
-                ? 'border-brand-primary/35 bg-brand-primary/10 text-brand-primary'
-                : 'border-surface-border bg-surface-elevated/50 text-ink-muted',
-            )}
-            title={
-              rmKg != null
-                ? '1RM del alumno (ficha → Fuerza / calculadora)'
-                : 'Registrá el 1RM en la ficha del alumno (test o Epley)'
-            }
-          >
-            {rmKg != null ? `${rmKg} kg` : '—'}
-          </div>
-        </div>
-      </div>
-
-      <div className="flex flex-wrap items-end gap-1.5">
-        <div className="min-w-[9rem] flex-1">
-          <label className="block text-3xs text-ink-muted mb-0.5">El alumno ve el peso</label>
-          <select
-            className={cn(controlSmClassName, 'w-full px-2')}
-            value={weightMode}
-            onChange={(e) => {
-              const v = e.target.value as WeightMode
-              setWeightMode(v)
-              saveMeta({ weightMode: v === 'total' ? undefined : v, barKg: v === 'total' ? undefined : barKg })
-            }}
-          >
-            {(Object.keys(WEIGHT_MODE_LABEL) as WeightMode[]).map((m) => (
-              <option key={m} value={m}>{WEIGHT_MODE_LABEL[m]}</option>
-            ))}
-          </select>
-        </div>
-        {weightMode !== 'total' ? (
-          <div className="w-20">
-            <label className="block text-3xs text-ink-muted mb-0.5">Barra kg</label>
-            <input
-              type="number" min={0} max={50} step={0.5}
-              title="0 si no hay barra (mancuernas, máquina): por lado es la mitad del total"
-              className={cn(controlSmClassName, 'w-full px-2 text-center')}
-              value={barKg}
-              onChange={(e) => {
-                const n = Number(e.target.value)
-                const v = e.target.value === '' || !Number.isFinite(n) ? 0 : Math.min(Math.max(n, 0), 50)
-                setBarKg(v)
-                saveMeta({ weightMode, barKg: v })
-              }}
-            />
-          </div>
-        ) : null}
-      </div>
-      {weightMode !== 'total' ? (
-        <p className="text-3xs text-ink-muted -mt-1">
-          El peso que cargás es el total.{' '}
-          {weight != null && weight > 0
-            ? `${weight} kg total = ${perSideKg(weight, barKg)} kg por lado`
-            : `Ej.: 100 kg total = ${perSideKg(100, barKg)} kg por lado`}
-          {barKg > 0 ? ` (barra de ${barKg} kg).` : ' (sin barra).'}
-        </p>
-      ) : null}
-
-      {/* Plan serie por serie (%RM → kg desde 1RM, reps, RPE/RIR), para todos los ejercicios. El RPE va acá, no en un campo suelto. */}
-      {(sets ?? 0) > 0 ? (
+  function seriesTable() {
+    if ((sets ?? 0) <= 0) return null
+    return (
         <div className="rounded-xl border border-brand-primary/25 bg-brand-primary/5 p-2">
           <p className="mb-1.5 text-3xs font-semibold text-brand-primary">
             Series por porcentaje {rmKg != null ? `· 1RM ${rmKg} kg` : '· sin 1RM en ficha (no calcula kg)'}
@@ -374,7 +200,285 @@ export function ExerciseRow({ exercise, onUpdate, onApplyMethodWeekPlan, onApply
             Si no cargás nada acá, el ejercicio usa los campos comunes (peso / % único).
           </p>
         </div>
+    )
+  }
+
+  return (
+    <div className="bg-surface-card rounded-xl p-3 space-y-2">
+      <div className="flex items-center gap-2">
+        <GripVertical className="h-3.5 w-3.5 text-ink-muted shrink-0" />
+        <span className="flex-1 text-xs font-semibold text-ink-primary truncate">
+          {exercise.exercise?.name ?? 'Ejercicio'}
+        </span>
+        {IS_V2 && rmKg != null ? (
+          <span className="shrink-0 rounded-md bg-surface-elevated px-1.5 py-0.5 text-3xs font-semibold tabular-nums text-ink-secondary" title="1RM del alumno (ficha → Fuerza / calculadora)">
+            1RM {rmKg} kg
+          </span>
+        ) : null}
+        {exercise.exercise?.muscle_group && (
+          <span className="text-3xs text-ink-muted shrink-0">
+            {(exercise.exercise.muscle_group as unknown as { name: string }).name}
+          </span>
+        )}
+        {isSeparable && (
+          <button
+            onClick={onSeparate}
+            title="Separar del circuito"
+            className="text-status-expiring/60 hover:text-status-expiring transition-colors"
+          >
+            <Unlink className="h-3 w-3" />
+          </button>
+        )}
+        {canCombine && (
+          <button
+            onClick={onCombineWithNext}
+            title="Combinar con siguiente"
+            className="text-ink-muted hover:text-brand-primary transition-colors"
+          >
+            <Link2 className="h-3 w-3" />
+          </button>
+        )}
+        {onReplace && (
+          <button
+            type="button"
+            onClick={onReplace}
+            title="Cambiar ejercicio (se mantienen series, reps y prescripción)"
+            className="text-ink-muted hover:text-brand-primary transition-colors shrink-0"
+          >
+            <RefreshCw className="h-3 w-3" />
+          </button>
+        )}
+        <Button variant="ghost" size="iconSm" onClick={onMoveUp} title="Subir" className="-m-1.5 text-ink-muted">
+          <ArrowUp className="h-3 w-3" />
+        </Button>
+        <Button variant="ghost" size="iconSm" onClick={onMoveDown} title="Bajar" className="-m-1.5 text-ink-muted">
+          <ArrowDown className="h-3 w-3" />
+        </Button>
+        <Button variant="ghost" size="iconSm" onClick={onDelete} className="-m-1.5 text-ink-muted hover:bg-status-expired/10 hover:text-status-expired">
+          <Trash2 className="h-3 w-3" />
+        </Button>
+      </div>
+
+      {studentLogs.length > 0 ? <StudentLogLine logs={studentLogs} prescribedKg={exercise.weight_kg} barKg={barKg} /> : null}
+      {studentFeedback && (studentFeedback.note || studentFeedback.effort != null) ? (
+        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 rounded-lg bg-pastel-butter px-2.5 py-1.5 text-2xs text-pastel-butter-ink hh-pastel">
+          <span className="font-semibold">Dijo el alumno</span>
+          {studentFeedback.effort != null ? (
+            <span className="tabular-nums" title={`Escala de Borg: ${BORG_LABELS[studentFeedback.effort]}`}>
+              Esfuerzo {studentFeedback.effort}/10
+            </span>
+          ) : null}
+          {studentFeedback.note ? <span className="whitespace-pre-line">«{studentFeedback.note}»</span> : null}
+        </div>
       ) : null}
+
+      <CoachNoteField exerciseName={exercise.exercise?.name ?? null} exerciseId={exercise.id} />
+
+      {IS_V2 ? (
+        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+        <div>
+          <label className="block text-3xs text-ink-muted mb-0.5">Series</label>
+          <input
+            type="number" min={0}
+            className={cn(controlSmClassName, 'w-full px-2 text-center')}
+            value={sets ?? ''}
+            onChange={(e) => {
+              const v = e.target.value === '' ? null : Number(e.target.value)
+              setSets(v); save({ sets: v })
+            }}
+          />
+        </div>
+        <div>
+          <label className="block text-3xs text-ink-muted mb-0.5">Reps por serie</label>
+          <input
+            type="text"
+            placeholder="ej: 8 / 6 / 5 · 30´´ · 1´"
+            title="Por tiempo: 30´´ son 30 segundos y 1´ es 1 minuto. El alumno lo ve tal cual."
+            className={cn(controlSmClassName, 'w-full px-2')}
+            value={reps}
+            onChange={(e) => { setReps(e.target.value); save({ reps_scheme: e.target.value || null }) }}
+          />
+        </div>
+        <div>
+          <label className="block text-3xs text-ink-muted mb-0.5">Descanso</label>
+          <input
+            type="text"
+            placeholder="20'' / 2'"
+            className={cn(controlSmClassName, 'w-full px-2 text-center')}
+            value={restText}
+            onChange={(e) => {
+              const v = e.target.value
+              setRestText(v)
+              const parsed = parseRestToSeconds(v)
+              saveMeta({ restText: v || undefined, rpeText: rpeText || undefined, percent1rm: percent1rm || undefined }, { rest_seconds: parsed })
+            }}
+          />
+        </div>
+        <div>
+          <label className="block text-3xs text-ink-muted mb-0.5">Peso kg</label>
+          <input
+            type="number" min={0}
+            className={cn(controlSmClassName, 'w-full px-2 text-center')}
+            value={weight ?? ''}
+            onChange={(e) => {
+              const v = e.target.value === '' ? null : Number(e.target.value)
+              setWeight(v); save({ weight_kg: v })
+            }}
+          />
+        </div>
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 gap-1.5">
+        <div>
+          <label className="block text-3xs text-ink-muted mb-0.5">Series</label>
+          <input
+            type="number" min={0}
+            className={cn(controlSmClassName, 'w-full px-2 text-center')}
+            value={sets ?? ''}
+            onChange={(e) => {
+              const v = e.target.value === '' ? null : Number(e.target.value)
+              setSets(v); save({ sets: v })
+            }}
+          />
+        </div>
+        <div>
+          <label className="block text-3xs text-ink-muted mb-0.5">Reps por serie</label>
+          <input
+            type="text"
+            placeholder="ej: 8 / 6 / 5 · 30´´ · 1´"
+            title="Por tiempo: 30´´ son 30 segundos y 1´ es 1 minuto. El alumno lo ve tal cual."
+            className={cn(controlSmClassName, 'w-full px-2')}
+            value={reps}
+            onChange={(e) => { setReps(e.target.value); save({ reps_scheme: e.target.value || null }) }}
+          />
+        </div>
+        </div>
+      )}
+
+      <TrainingMethodPicker
+        exercise={exercise}
+        onApply={(patch) => {
+          if (patch.reps_scheme != null) setReps(patch.reps_scheme)
+          if (patch.sets != null) setSets(patch.sets)
+          save(patch)
+        }}
+        onApplyWeekPlan={onApplyMethodWeekPlan}
+        onApplyWeekPlanAllDays={onApplyMethodWeekPlanAllDays}
+      />
+
+      {IS_V2 ? (
+        <input
+          className={cn(controlSmClassName, 'w-full px-2')}
+          placeholder="Notas técnicas..."
+          value={notes}
+          onChange={(e) => onNotesChange(e.target.value)}
+        />
+      ) : (
+      <div className="grid grid-cols-3 gap-1.5">
+        <div>
+          <label className="block text-3xs text-ink-muted mb-0.5">Descanso</label>
+          <input
+            type="text"
+            placeholder="20'' / 2'"
+            className={cn(controlSmClassName, 'w-full px-2 text-center')}
+            value={restText}
+            onChange={(e) => {
+              const v = e.target.value
+              setRestText(v)
+              const parsed = parseRestToSeconds(v)
+              saveMeta({ restText: v || undefined, rpeText: rpeText || undefined, percent1rm: percent1rm || undefined }, { rest_seconds: parsed })
+            }}
+          />
+        </div>
+        <div>
+          <label className="block text-3xs text-ink-muted mb-0.5">Peso kg</label>
+          <input
+            type="number" min={0}
+            className={cn(controlSmClassName, 'w-full px-2 text-center')}
+            value={weight ?? ''}
+            onChange={(e) => {
+              const v = e.target.value === '' ? null : Number(e.target.value)
+              setWeight(v); save({ weight_kg: v })
+            }}
+          />
+        </div>
+        <div>
+          <label className="block text-3xs text-ink-muted mb-0.5">1 RM (100%)</label>
+          <div
+            className={cn(
+              'w-full rounded-lg px-2 py-1.5 border text-xs text-center font-semibold tabular-nums',
+              rmKg != null
+                ? 'border-brand-primary/35 bg-brand-primary/10 text-brand-primary'
+                : 'border-surface-border bg-surface-elevated/50 text-ink-muted',
+            )}
+            title={
+              rmKg != null
+                ? '1RM del alumno (ficha → Fuerza / calculadora)'
+                : 'Registrá el 1RM en la ficha del alumno (test o Epley)'
+            }
+          >
+            {rmKg != null ? `${rmKg} kg` : '—'}
+          </div>
+        </div>
+      </div>
+      )}
+
+      {IS_V2 && (sets ?? 0) > 0 ? (
+        <FoldToggle open={planOpen} onToggle={() => setPlanOpen((v) => !v)} label="Plan serie por serie" hint="% RM, reps y RPE/RIR de cada serie" />
+      ) : null}
+      {IS_V2 && planOpen ? seriesTable() : null}
+
+      {IS_V2 ? (
+        <FoldToggle open={moreOpen} onToggle={() => setMoreOpen((v) => !v)} label="Más opciones" hint="% del 1RM, cómo ve el peso y video" />
+      ) : null}
+      {moreOpen ? (
+      <>
+      <div className="flex flex-wrap items-end gap-1.5">
+        <div className="min-w-[9rem] flex-1">
+          <label className="block text-3xs text-ink-muted mb-0.5">El alumno ve el peso</label>
+          <select
+            className={cn(controlSmClassName, 'w-full px-2')}
+            value={weightMode}
+            onChange={(e) => {
+              const v = e.target.value as WeightMode
+              setWeightMode(v)
+              saveMeta({ weightMode: v === 'total' ? undefined : v, barKg: v === 'total' ? undefined : barKg })
+            }}
+          >
+            {(Object.keys(WEIGHT_MODE_LABEL) as WeightMode[]).map((m) => (
+              <option key={m} value={m}>{WEIGHT_MODE_LABEL[m]}</option>
+            ))}
+          </select>
+        </div>
+        {weightMode !== 'total' ? (
+          <div className="w-20">
+            <label className="block text-3xs text-ink-muted mb-0.5">Barra kg</label>
+            <input
+              type="number" min={0} max={50} step={0.5}
+              title="0 si no hay barra (mancuernas, máquina): por lado es la mitad del total"
+              className={cn(controlSmClassName, 'w-full px-2 text-center')}
+              value={barKg}
+              onChange={(e) => {
+                const n = Number(e.target.value)
+                const v = e.target.value === '' || !Number.isFinite(n) ? 0 : Math.min(Math.max(n, 0), 50)
+                setBarKg(v)
+                saveMeta({ weightMode, barKg: v })
+              }}
+            />
+          </div>
+        ) : null}
+      </div>
+      {weightMode !== 'total' ? (
+        <p className="text-3xs text-ink-muted -mt-1">
+          El peso que cargás es el total.{' '}
+          {weight != null && weight > 0
+            ? `${weight} kg total = ${perSideKg(weight, barKg)} kg por lado`
+            : `Ej.: 100 kg total = ${perSideKg(100, barKg)} kg por lado`}
+          {barKg > 0 ? ` (barra de ${barKg} kg).` : ' (sin barra).'}
+        </p>
+      ) : null}
+
+      {!IS_V2 ? seriesTable() : null}
 
       <div className="grid grid-cols-[1fr_auto] gap-2 items-end">
         <div>
@@ -441,23 +545,14 @@ export function ExerciseRow({ exercise, onUpdate, onApplyMethodWeekPlan, onApply
         </p>
       ) : null}
 
-      <input
-        className={cn(controlSmClassName, 'w-full px-2')}
-        placeholder="Notas técnicas..."
-        value={notes}
-        onChange={(e) => {
-          const v = e.target.value
-          setNotes(v)
-          const baseMeta = parseExerciseMeta(exercise.technical_notes).meta
-          const technicalNotes = buildExerciseTechnicalNotes(v, {
-            ...baseMeta,
-            restText: restText || undefined,
-            rpeText: rpeText || undefined,
-            percent1rm: percent1rm || undefined,
-          })
-          save({ technical_notes: technicalNotes || null })
-        }}
-      />
+      {!IS_V2 ? (
+        <input
+          className={cn(controlSmClassName, 'w-full px-2')}
+          placeholder="Notas técnicas..."
+          value={notes}
+          onChange={(e) => onNotesChange(e.target.value)}
+        />
+      ) : null}
       <div>
         <label className="block text-3xs text-ink-muted mb-0.5">Video demostración (URL)</label>
         <input
@@ -497,7 +592,27 @@ export function ExerciseRow({ exercise, onUpdate, onApplyMethodWeekPlan, onApply
           </a>
         ) : null}
       </div>
+      </>
+      ) : null}
     </div>
+  )
+}
+
+/** v2 · Botón para plegar una sección del ejercicio. */
+function FoldToggle({ open, onToggle, label, hint }: { open: boolean; onToggle: () => void; label: string; hint: string }) {
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      onClick={onToggle}
+      aria-expanded={open}
+      className="h-auto w-full justify-start px-0 py-0.5 text-left text-2xs hover:bg-transparent"
+    >
+      <ChevronDown className={cn('h-3 w-3 shrink-0 transition-transform', !open && '-rotate-90')} aria-hidden />
+      <span className="font-semibold">{label}</span>
+      {!open ? <span className="truncate text-ink-muted">· {hint}</span> : null}
+    </Button>
   )
 }
 

@@ -117,8 +117,25 @@ export function DayCard({
   return (
     <div className="bg-surface-elevated border border-surface-border rounded-xl overflow-hidden">
       <div className="hh-day-row flex items-center gap-2 px-3 py-2.5 cursor-pointer hover:bg-surface-card transition-colors" onClick={onToggle}>
-        <span className="hh-day-name flex-1 text-base font-bold text-ink-primary tracking-wide">{dayName}</span>
-        {focus && <span className="text-xs text-ink-muted">{focus}</span>}
+        {IS_V2 ? (
+          // v2: el día cerrado dice qué tiene adentro, sin abrirlo.
+          <span className="min-w-0 flex-1">
+            <span className="hh-day-name block truncate text-base font-bold text-ink-primary tracking-wide">
+              {dayName}
+              {focus ? <span className="font-normal text-ink-muted"> · {focus}</span> : null}
+            </span>
+            {!expanded && day.exercises.length > 0 ? (
+              <span className="mt-0.5 block truncate text-2xs text-ink-muted">
+                {day.exercises.map((e) => e.exercise?.name ?? 'Ejercicio').join(' · ')}
+              </span>
+            ) : null}
+          </span>
+        ) : (
+          <>
+            <span className="hh-day-name flex-1 text-base font-bold text-ink-primary tracking-wide">{dayName}</span>
+            {focus && <span className="text-xs text-ink-muted">{focus}</span>}
+          </>
+        )}
         {loggedSets > 0 ? (
           <span
             className="rounded-full bg-status-ok/15 px-2 py-0.5 text-2xs font-medium tabular-nums text-status-ok-ink"
