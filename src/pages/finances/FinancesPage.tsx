@@ -4,7 +4,7 @@ import { ActionMenuV2 } from '@/components/v2/ActionMenuV2'
 import { IconButton } from '@/components/ui/IconButton'
 import { IS_V2 } from '@/lib/uiVersion'
 import { SegmentedV2 } from '@/components/v2/ui'
-import { useEffect, useState, useRef, useMemo, type ReactNode } from 'react'
+import { Fragment, useEffect, useState, useRef, useMemo, type ReactNode } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
 import { useAppNavigate } from '@/hooks/useAppNavigate'
 import { CountUp } from '@/components/ui/CountUp'
@@ -234,7 +234,10 @@ export function FinancesPage() {
   const students = useMemo(() => studentsQuery.data ?? [], [studentsQuery.data])
   const loading = incomesQuery.isPending || expensesQuery.isPending
   const [search, setSearch] = useState('')
+  /** v2: movimientos de a tandas (sin scroll interno). */
+  const [shownRows, setShownRows] = useState(ROWS_STEP)
   const [scopeFilter, setScopeFilter] = useState<'all' | 'business' | 'personal'>('business')
+  useEffect(() => setShownRows(ROWS_STEP), [tab, search, scopeFilter])
 
   const [deleteIncomeTarget, setDeleteIncomeTarget] = useState<IncomeWithStudent | null>(null)
   const [deleteExpenseTarget, setDeleteExpenseTarget] = useState<Expense | null>(null)
@@ -425,8 +428,8 @@ export function FinancesPage() {
         actions={
           IS_V2 ? (
             <>
-              <Button size="sm" variant="secondary" icon={<TrendingDown className="h-3.5 w-3.5" />} onClick={() => navigate('/finances/expenses/new')}>
-                Gasto
+              <Button size="sm" variant="secondary" icon={<TrendingDown className="h-3.5 w-3.5" />} onClick={() => navigate('/finances/expenses/new')} aria-label="Nuevo gasto">
+                <span className="max-sm:sr-only">Gasto</span>
               </Button>
               <Button size="sm" icon={<Plus className="h-3.5 w-3.5" />} onClick={() => navigate('/finances/income/new')}>
                 Ingreso
@@ -677,16 +680,16 @@ export function FinancesPage() {
           const grandTotal = entries.reduce((s, [, v]) => s + v, 0)
           if (IS_V2)
             return (
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-ink-secondary">
-                <span className="text-ink-muted">{tab === 'income' ? 'Cobrado' : 'Gastado'} por medio</span>
+              <div className="-mx-4 flex items-center gap-x-5 overflow-x-auto whitespace-nowrap px-4 text-xs text-ink-secondary [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:gap-y-2 sm:overflow-visible sm:px-0">
+                <span className="shrink-0 text-ink-muted">{tab === 'income' ? 'Cobrado' : 'Gastado'} por medio</span>
                 {entries.map(([method, total]) => (
-                  <span key={method} className="inline-flex items-center gap-2">
+                  <span key={method} className="inline-flex shrink-0 items-center gap-2">
                     <PaymentMethodBadge method={method as Income['payment_method']} />
                     <span className="font-medium tabular-nums text-ink-primary">{formatCurrency(total)}</span>
                   </span>
                 ))}
                 {entries.length > 1 ? (
-                  <span className="sm:ml-auto">
+                  <span className="shrink-0 sm:ml-auto">
                     Total <span className="ml-1 font-semibold tabular-nums text-ink-primary">{formatCurrency(grandTotal)}</span>
                   </span>
                 ) : null}
@@ -738,7 +741,7 @@ export function FinancesPage() {
                 <h2 className="text-sm font-semibold tracking-tight text-ink-primary">Listado</h2>
                 <p className="truncate text-2xs text-ink-muted">{filteredIncomes.length === 1 ? '1 movimiento' : `${filteredIncomes.length} movimientos`}</p>
               </div>
-              <div className="max-h-[min(60vh,28rem)] overflow-auto lg:max-h-[min(65vh,32rem)]">
+              <div className={IS_V2 ? 'overflow-x-auto' : 'max-h-[min(60vh,28rem)] overflow-auto lg:max-h-[min(65vh,32rem)]'}>
                 <table className={cn('w-full border-collapse text-body-sm leading-snug hh-table', IS_V2 ? 'sm:min-w-[900px]' : 'min-w-[900px]')}>
                   <thead className="sticky top-0 z-[1] border-b border-surface-border/70 bg-surface-card/92 backdrop-blur-md">
                     <tr className="text-left">
@@ -752,10 +755,19 @@ export function FinancesPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-surface-border/70 bg-surface-card">
-                    {filteredIncomes.map((income, rowIndex) => (
+                    {(IS_V2 ? filteredIncomes.slice(0, shownRows) : filteredIncomes).map((income, rowIndex, list) => (
+                      <Fragment key={income.id}>
+                      {IS_V2 ? (
+                        <MonthDivider
+                          date={income.income_date}
+                          prev={list[rowIndex - 1]?.income_date}
+                          colSpan={7}
+                          total={monthTotal(filteredIncomes, income.income_date, (i) => i.income_date, (i) => (i.status === 'cobrado' ? i.amount : 0))}
+                          totalLabel="cobrado"
+                        />
+                      ) : null}
                       <tr
-                        key={income.id}
-                        style={tableRowEnterStyle(rowIndex)}
+                        style={IS_V2 ? undefined : tableRowEnterStyle(rowIndex)}
                         className="transition-colors hover:bg-surface-elevated/85 "
                       >
                         <td className={cn('hh-row-drop-in whitespace-nowrap px-3 py-2 text-xs text-ink-muted sm:px-4', IS_V2 && 'max-sm:hidden')}>{formatDate(income.income_date)}</td>
@@ -777,7 +789,11 @@ export function FinancesPage() {
                           {IS_V2 && income.status !== 'cobrado' ? <Badge status={income.status} className="ml-auto mt-1 flex w-fit text-3xs sm:hidden" /> : null}
                         </td>
                         <td className={cn('hh-row-drop-in px-3 py-2 sm:px-4', IS_V2 && 'max-sm:hidden')}>
-                          <Badge status={income.status} className="text-3xs" />
+                          {IS_V2 && income.status === 'cobrado' ? (
+                            <span className="text-2xs text-ink-muted">Cobrado</span>
+                          ) : (
+                            <Badge status={income.status} className="text-3xs" />
+                          )}
                         </td>
                         <td className={cn('hh-row-drop-in max-w-[20rem] px-3 py-2 sm:px-4', IS_V2 && 'max-sm:hidden')}>
                           <div className="flex flex-wrap items-start gap-x-2 gap-y-1">
@@ -800,10 +816,12 @@ export function FinancesPage() {
                           />}
                         </td>
                       </tr>
+                      </Fragment>
                     ))}
                   </tbody>
                 </table>
               </div>
+              {IS_V2 ? <ShowMoreRows shown={shownRows} total={filteredIncomes.length} onMore={() => setShownRows((n) => n + ROWS_STEP)} /> : null}
             </section>
           )
         ) : filteredExpenses.length === 0 ? (
@@ -819,7 +837,7 @@ export function FinancesPage() {
               <h2 className="text-sm font-semibold tracking-tight text-ink-primary">Listado</h2>
               <p className="truncate text-2xs text-ink-muted">{filteredExpenses.length === 1 ? '1 gasto' : `${filteredExpenses.length} gastos`}</p>
             </div>
-            <div className="max-h-[min(60vh,28rem)] overflow-auto lg:max-h-[min(65vh,32rem)]">
+            <div className={IS_V2 ? 'overflow-x-auto' : 'max-h-[min(60vh,28rem)] overflow-auto lg:max-h-[min(65vh,32rem)]'}>
               <table className={cn('w-full border-collapse text-body-sm leading-snug hh-table', IS_V2 ? 'sm:min-w-[760px]' : 'min-w-[760px]')}>
                 <thead className="sticky top-0 z-[1] border-b border-surface-border/70 bg-surface-card/92 backdrop-blur-md">
                   <tr className="text-left">
@@ -833,10 +851,19 @@ export function FinancesPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-surface-border/70 bg-surface-card">
-                  {filteredExpenses.map((expense, rowIndex) => (
+                  {(IS_V2 ? filteredExpenses.slice(0, shownRows) : filteredExpenses).map((expense, rowIndex, list) => (
+                    <Fragment key={expense.id}>
+                    {IS_V2 ? (
+                      <MonthDivider
+                        date={expense.expense_date}
+                        prev={list[rowIndex - 1]?.expense_date}
+                        colSpan={7}
+                        total={monthTotal(filteredExpenses, expense.expense_date, (e) => e.expense_date, (e) => e.amount)}
+                        totalLabel="gastado"
+                      />
+                    ) : null}
                     <tr
-                      key={expense.id}
-                      style={tableRowEnterStyle(rowIndex)}
+                      style={IS_V2 ? undefined : tableRowEnterStyle(rowIndex)}
                       className="transition-colors hover:bg-surface-elevated/85 "
                     >
                       <td className={cn('hh-row-drop-in whitespace-nowrap px-3 py-2 text-xs text-ink-muted sm:px-4', IS_V2 && 'max-sm:hidden')}>{formatDate(expense.expense_date)}</td>
@@ -886,10 +913,12 @@ export function FinancesPage() {
                         )}
                       </td>
                     </tr>
+                    </Fragment>
                   ))}
                 </tbody>
               </table>
             </div>
+            {IS_V2 ? <ShowMoreRows shown={shownRows} total={filteredExpenses.length} onMore={() => setShownRows((n) => n + ROWS_STEP)} /> : null}
           </section>
         )}
 
@@ -941,7 +970,8 @@ export function FinancesPage() {
         )}
 
         {/* Gráfico anual */}
-        <section className={cn('overflow-hidden rounded-2xl border border-surface-border/90 bg-surface-card p-4 shadow-card', IS_V2 && 'max-sm:hidden')}>
+        {/* v2: no se muestra; el gráfico de ingresos y gastos de arriba tiene la vista de 12 meses. */}
+        <section className={cn('overflow-hidden rounded-2xl border border-surface-border/90 bg-surface-card p-4 shadow-card', IS_V2 && 'hidden')}>
           {(() => {
             const total = annualChartData.reduce((acc, d) => acc + d.total, 0)
             const withData = annualChartData.filter((d) => d.total > 0).length
@@ -1025,6 +1055,47 @@ function MovementRowActions({ name, onEdit, onDelete }: { name: string; onEdit: 
         aria-label="Eliminar"
       >
         <Trash2 className="h-3.5 w-3.5" />
+      </Button>
+    </div>
+  )
+}
+
+const ROWS_STEP = 25
+
+function monthTotal<T>(rows: T[], date: string, dateOf: (r: T) => string, amountOf: (r: T) => number): number {
+  const key = date.slice(0, 7)
+  return rows.reduce((acc, r) => (dateOf(r).slice(0, 7) === key ? acc + amountOf(r) : acc), 0)
+}
+
+/** v2 · Separador de mes en los movimientos, con el total del mes (de todo el listado filtrado). */
+function MonthDivider({ date, prev, colSpan, total, totalLabel }: { date: string; prev?: string; colSpan: number; total: number; totalLabel: string }) {
+  if (prev && prev.slice(0, 7) === date.slice(0, 7)) return null
+  const [y, m] = date.split('-')
+  return (
+    <tr>
+      <td colSpan={colSpan} className="bg-surface-elevated/50 px-3 py-1.5 sm:px-4">
+        <div className="flex items-baseline gap-3 text-2xs sm:justify-between">
+          <span className="font-semibold text-ink-primary">
+            {MES_LABELS_FULL[Number(m) - 1]} {y}
+          </span>
+          <span className="tabular-nums text-ink-muted">
+            {formatCurrency(total)} {totalLabel}
+          </span>
+        </div>
+      </td>
+    </tr>
+  )
+}
+
+function ShowMoreRows({ shown, total, onMore }: { shown: number; total: number; onMore: () => void }) {
+  if (total <= shown) return null
+  return (
+    <div className="flex items-center justify-between gap-3 border-t border-surface-border/70 px-3 py-2.5 text-2xs text-ink-muted sm:px-4">
+      <span>
+        Mostrando {shown} de {total}
+      </span>
+      <Button type="button" size="sm" variant="secondary" onClick={onMore}>
+        Ver {Math.min(ROWS_STEP, total - shown)} más
       </Button>
     </div>
   )
