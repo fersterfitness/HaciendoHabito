@@ -80,18 +80,20 @@ function FilterSelect({
   value,
   onChange,
   children,
+  className,
 }: {
   label: string
   value: string
   onChange: (v: string) => void
   children: React.ReactNode
+  className?: string
 }) {
   return (
     <select
       aria-label={label}
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className={cn(controlSelectClassName, 'h-11 min-w-0 flex-1 sm:w-auto sm:flex-none', value && 'font-medium text-ink-primary')}
+      className={cn(controlSelectClassName, 'h-11 min-w-0 flex-1 sm:w-auto sm:flex-none', value && 'font-medium text-ink-primary', className)}
     >
       {children}
     </select>
@@ -103,28 +105,38 @@ function ProfessionalCard({ p, cases }: { p: MarketplaceDirectoryRow; cases: num
   const mode = modalityLabel(p.modalidad)
   return (
     // Toda la tarjeta abre el perfil (el link del nombre se estira encima); «Ver casos de éxito» va por arriba.
-    <article className="group relative flex flex-col overflow-hidden rounded-2xl border border-surface-border bg-surface-card transition-colors hover:border-surface-inputBorder">
-      <div className="relative">
+    // En el celular la tarjeta es horizontal (foto chica a la izquierda): vertical ocupaba casi una pantalla cada una.
+    <article className="group relative flex overflow-hidden rounded-2xl border border-surface-border bg-surface-card transition-colors hover:border-surface-inputBorder sm:flex-col">
+      <div className="relative max-sm:w-28 max-sm:shrink-0">
         <ProfessionalPhoto
           nombre={p.nombre}
           fotoUrl={p.foto_url}
           rol={p.rol}
-          className="aspect-[4/3] w-full rounded-none border-0 text-5xl"
+          className="aspect-[4/3] w-full rounded-none border-0 text-5xl max-sm:aspect-auto max-sm:h-full max-sm:min-h-36"
         />
-        <span className={cn('absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-bold', roleBadgeClass(p.rol))}>
+        <span className={cn('absolute left-3 top-3 max-sm:hidden inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-bold', roleBadgeClass(p.rol))}>
           <RoleIcon rol={p.rol} className="h-3.5 w-3.5" />
           {roleLabel(p.rol)}
         </span>
         {p.destacado ? (
-          <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-md bg-ink-primary px-2 py-1 text-xs font-semibold text-surface-base">
+          <span className="absolute right-3 top-3 max-sm:hidden inline-flex items-center gap-1 rounded-md bg-ink-primary px-2 py-1 text-xs font-semibold text-surface-base">
             <Star className="h-3 w-3 fill-current" aria-hidden="true" />
             Destacado
           </span>
         ) : null}
       </div>
 
-      <div className="flex flex-1 flex-col gap-3 p-4">
+      <div className="flex min-w-0 flex-1 flex-col gap-3 p-4 max-sm:gap-2 max-sm:p-3">
         <div className="flex flex-col gap-1">
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-ink-secondary sm:hidden">
+            <RoleIcon rol={p.rol} className="h-3.5 w-3.5" />
+            {roleLabel(p.rol)}
+            {p.destacado ? (
+              <span className="inline-flex items-center gap-0.5 text-ink-primary">
+                · <Star className="h-3 w-3 fill-current" aria-hidden="true" /> Destacado
+              </span>
+            ) : null}
+          </p>
           <div className="flex items-center gap-1.5">
             <h2 className="truncate text-lg font-semibold tracking-tight">
               <Link to={`/p/${p.slug}`} className="hh-focus after:absolute after:inset-0 after:content-['']">
@@ -156,9 +168,9 @@ function ProfessionalCard({ p, cases }: { p: MarketplaceDirectoryRow; cases: num
         <div className="mt-auto flex items-end justify-between gap-3 pt-1">
           <div className="flex flex-col leading-tight">
             <span className="text-xs text-ink-muted">Planes desde</span>
-            <span className="text-2xl font-semibold tabular-nums tracking-tight">{formatPrice(p.precio_desde)}</span>
+            <span className="text-2xl font-semibold tabular-nums tracking-tight max-sm:text-xl">{formatPrice(p.precio_desde)}</span>
           </div>
-          <span className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-surface-elevated px-3.5 text-sm font-medium text-ink-primary transition-colors group-hover:bg-ink-primary group-hover:text-surface-base">
+          <span className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-surface-elevated px-3.5 max-sm:hidden text-sm font-medium text-ink-primary transition-colors group-hover:bg-ink-primary group-hover:text-surface-base">
             Ver planes
             <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
           </span>
@@ -266,8 +278,9 @@ export function MarketplaceDirectoryPage() {
           })}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <FilterSelect label="Deporte" value={filters.deporte} onChange={(v) => update({ deporte: v })}>
+        {/* En el celular, dos columnas: en una sola fila los tres filtros quedaban cortados. */}
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+          <FilterSelect label="Deporte" value={filters.deporte} onChange={(v) => update({ deporte: v })} className="max-sm:col-span-2">
             <option value="">Todos los deportes</option>
             {MARKETPLACE_SPORTS.map((s) => (
               <option key={s.value} value={s.value}>
@@ -299,7 +312,7 @@ export function MarketplaceDirectoryPage() {
               Quitar filtros
             </Button>
           ) : null}
-          <div className="flex w-full items-center justify-between gap-3 sm:ml-auto sm:w-auto">
+          <div className="flex w-full items-center justify-between gap-3 max-sm:col-span-2 sm:ml-auto sm:w-auto">
             <p className="text-sm text-ink-muted" aria-live="polite">
               {isPending
                 ? 'Buscando profesionales…'

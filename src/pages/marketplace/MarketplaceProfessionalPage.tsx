@@ -213,7 +213,7 @@ export function MarketplaceProfessionalPage() {
                 nombre={professional.nombre}
                 fotoUrl={professional.foto_url}
                 rol={professional.rol}
-                className="aspect-square w-full rounded-2xl text-6xl sm:w-56 lg:w-64"
+                className="aspect-square w-36 rounded-2xl text-6xl sm:w-56 lg:w-64"
               />
               <div className="flex min-w-0 flex-col gap-4">
                 <div className="flex flex-wrap items-center gap-2">
