@@ -12,7 +12,7 @@ export const DEFAULT_PHASE_TYPES: PhaseType[] = [
   { id: 'adaptacion', label: 'Adaptación', color: '#38bdf8' },
   { id: 'acumulacion', label: 'Acumulación', color: '#a78bfa' },
   { id: 'intensificacion', label: 'Intensificación', color: '#fb923c' },
-  { id: 'peak', label: 'Peak', color: '#f43f5e' },
+  { id: 'peak', label: 'Peaking', color: '#f43f5e' },
   { id: 'descarga', label: 'Descarga', color: '#34d399' },
 ]
 

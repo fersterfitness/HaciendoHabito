@@ -27,3 +27,10 @@ Documento: «CORRECIONES EN APP.docx» (un aviso nuevo + respuestas a las 3 preg
 
 - [?] (3) Respuesta del entrenador. Usa el modelo ATR: Acumulación, Transformación/Intensificación, Realización, y él agrega Descarga (varía mucho). En cada etapa: volumen, intensidades, anotaciones y lo que ya tiene. Opcional, solo para hipertrofia: MEV (mínimo de series semanales por grupo muscular para crecer) y MAV (rango óptimo). Primero planifica la línea general de todo el macrociclo y después va mes a mes, ajustando. Quiere las dos vistas: calendario (que se completa con lo que hace el alumno) y línea de tiempo con anotaciones, como guía antes de planificar. Idea: que el alumno lo vea como un mapa de niveles hacia el objetivo, que avanza al completar cada mesociclo. Ya existe un calendario de macrociclo por alumno con fases editables (Adaptación, Acumulación, Intensificación, Peak, Descarga). Falta acordar un boceto antes de programar.
   - 2026-11-27: boceto armado (3 vistas: línea general con etapas, volumen, intensidad, MEV/MAV, anotaciones y rutinas; mes a mes planificado contra lo que hizo; mapa de niveles del alumno). Esperando la respuesta del entrenador a 6 preguntas antes de programar.
+  - 2026-12-02: respuestas del entrenador (le sirven los bocetos):
+    1. Etapas: Acumulación, Intensificación, Adaptación, Peaking y Descarga («Peak» pasa a llamarse «Peaking» en las de fábrica).
+    2. Volumen e intensidad los maneja con RM, RPE y los gráficos de volumen que ya tiene: no hay que cargar curvas nuevas, mostrar lo que ya existe.
+    3. MEV, MAV y MRV se cuentan en series semanales por grupo muscular, y conviene poder fijarlos en cada etapa.
+    4. «Lo que ya tiene» = el boceto más todo lo que ya puede ver de ese alumno.
+    5. Un nivel se completa al terminar todas las semanas de una rutina: cada rutina es un mesociclo.
+    6. Los nombres de los niveles los pone él (editables por el entrenador).
