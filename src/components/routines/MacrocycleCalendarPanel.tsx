@@ -57,8 +57,12 @@ import {
   duplicateRoutineAt,
   loadDeletedRoutines,
   loadMacrocycle,
+  loadDayLogSummaries,
   loadPlanBlocks,
+  loadWeekNotes,
   moveRoutine,
+  WEEK_NOTES_SQL_HINT,
+  type DayLogSummary,
   PLAN_SQL_HINT,
   savePlanBlock,
   updateRoutineCalendarMeta,
@@ -68,6 +72,7 @@ import {
 } from '@/lib/macrocycle/macrocycleData'
 import { computeWeekVolume, overloadedMuscles, VOLUME_MUSCLES, type MuscleId } from '@/lib/volume/trainingVolume'
 import { hasLandmarks, LANDMARK_FIELDS, landmarkIssue, type Landmark, type VolumeLandmarks } from '@/lib/volume/landmarks'
+import { MacrocycleMonthView, MacrocycleTimeline, type WeekLoad } from '@/components/routines/MacrocyclePlanViews'
 
 /** v2 · «Hombro → Deltoides»: el músculo de la molestia, si se reconoce en lo que escribió el alumno. */
 function painMuscleText(note: string): string {
@@ -88,7 +93,6 @@ const HISTORY_COLOR = '#94a3b8'
 type WeekAlert = { weekId: string; weekName: string; start: string; muscles: { id: MuscleId; value: number }[] }
 
 /** Lo planificado en las rutinas para una semana del calendario (lunes). */
-type WeekLoad = { sets: number; rpe: number | null; routines: string[] }
 
 /** Lunes de la semana de una fecha. */
 function mondayOf(date: string): string {
@@ -455,6 +459,11 @@ export function MacrocycleCalendarPanel({ open, onClose, studentId, studentName,
   const [checked, setChecked] = useState<Set<string>>(new Set())
   const [alerts, setAlerts] = useState<Map<string, WeekAlert[]>>(new Map())
   const [loads, setLoads] = useState<Map<string, WeekLoad>>(new Map())
+  /** Feedback nov27 (bocetos): línea general y mes a mes, además del calendario. */
+  const [view, setView] = useState<'linea' | 'mes' | 'calendario'>('linea')
+  const [dayLogs, setDayLogs] = useState<Map<string, DayLogSummary>>(new Map())
+  const [weekNotes, setWeekNotes] = useState<Map<string, string>>(new Map())
+  const [weekNotesReady, setWeekNotesReady] = useState(true)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [draft, setDraft] = useState<Draft | null>(null)
   const [range, setRangeState] = useState<{ anchor: string; current: string } | null>(null)
@@ -471,14 +480,19 @@ export function MacrocycleCalendarPanel({ open, onClose, studentId, studentName,
 
   const reload = useCallback(async () => {
     try {
-      const [list, volume, planRes, deletedList, painList, trainedDays] = await Promise.all([
+      const [list, volume, planRes, deletedList, painList, trainedDays, dayLogRes, notesRes] = await Promise.all([
         loadMacrocycle(studentId),
         loadVolumeData(studentId),
         loadPlanBlocks(studentId),
         user ? loadDeletedRoutines(user.id, studentId) : Promise.resolve([]),
         loadPainEvents(studentId).catch(() => [] as PainEvent[]),
         loadTrainingDays(studentId).catch(() => new Map<string, TrainingDayMark>()),
+        loadDayLogSummaries(studentId).catch(() => new Map<string, DayLogSummary>()),
+        loadWeekNotes(studentId).catch(() => ({ notes: new Map<string, string>(), ready: false })),
       ])
+      setDayLogs(dayLogRes)
+      setWeekNotes(notesRes.notes)
+      setWeekNotesReady(notesRes.ready)
       setRoutines(list)
       setPains(painList)
       setTrained(trainedDays)
@@ -491,15 +505,16 @@ export function MacrocycleCalendarPanel({ open, onClose, studentId, studentName,
       const ctx = { settings: profile.settings, factorOverrides: volume.factorOverrides, methodNames: volume.methodNames }
       const next = new Map<string, WeekAlert[]>()
       // Volumen (series) y RPE promedio planificados, por semana del calendario.
-      const loadAcc = new Map<string, { sets: number; rpeSum: number; rpeSets: number; routines: string[] }>()
+      const loadAcc = new Map<string, { sets: number; rpeSum: number; rpeSets: number; routines: string[]; muscles: Partial<Record<MuscleId, number>> }>()
       for (const r of list) {
         const starts = weekStartDates(r.start_date, r.weeks)
         const items: WeekAlert[] = []
         r.weeks.forEach((w, i) => {
           const vol = computeWeekVolume(w.days, ctx)
           const key = mondayOf(starts.get(w.id) ?? r.start_date)
-          const acc = loadAcc.get(key) ?? { sets: 0, rpeSum: 0, rpeSets: 0, routines: [] }
+          const acc = loadAcc.get(key) ?? { sets: 0, rpeSum: 0, rpeSets: 0, routines: [], muscles: {} }
           acc.sets += vol.totalSets
+          for (const m of VOLUME_MUSCLES) if (vol.weighted[m.id]) acc.muscles[m.id] = (acc.muscles[m.id] ?? 0) + vol.weighted[m.id]
           for (const d of vol.days) {
             for (const row of d.rows) {
               if (row.rir == null || !row.sets) continue
@@ -524,7 +539,7 @@ export function MacrocycleCalendarPanel({ open, onClose, studentId, studentName,
       setAlerts(next)
       setLoads(
         new Map(
-          [...loadAcc].map(([k, a]) => [k, { sets: a.sets, rpe: a.rpeSets ? Math.round((a.rpeSum / a.rpeSets) * 10) / 10 : null, routines: a.routines }]),
+          [...loadAcc].map(([k, a]) => [k, { sets: a.sets, rpe: a.rpeSets ? Math.round((a.rpeSum / a.rpeSets) * 10) / 10 : null, routines: a.routines, muscles: a.muscles }]),
         ),
       )
     } catch (e) {
@@ -1166,6 +1181,49 @@ export function MacrocycleCalendarPanel({ open, onClose, studentId, studentName,
 
               {phasesOpen ? <PhaseTypesEditor phases={phaseTypes} onClose={() => setPhasesOpen(false)} /> : null}
 
+              <SegmentedControl
+                items={[
+                  { id: 'linea', label: 'Línea general' },
+                  { id: 'mes', label: 'Mes a mes' },
+                  { id: 'calendario', label: 'Calendario' },
+                ]}
+                value={view}
+                onChange={(v) => setView(v as 'linea' | 'mes' | 'calendario')}
+              />
+
+              {view === 'linea' ? (
+                <MacrocycleTimeline
+                  weeks={weeks}
+                  plans={plans}
+                  routines={routines}
+                  loads={loads}
+                  today={today}
+                  onOpenPlan={openPlan}
+                  onNewPlan={(start, end) => {
+                    setSelectedId(null)
+                    setRange(null)
+                    setDraft({ title: '', block_type: null, color: null, start_date: start, end_date: end, notes: '', ...newLandmarks })
+                  }}
+                  onOpenRoutine={(id) => navigate(`/routines/${id}`)}
+                />
+              ) : view === 'mes' ? (
+                <MacrocycleMonthView
+                  key={year}
+                  studentId={studentId}
+                  weeks={weeks}
+                  plans={plans}
+                  routines={routines}
+                  loads={loads}
+                  dayLogs={dayLogs}
+                  notes={weekNotes}
+                  notesReady={weekNotesReady}
+                  notesHint={WEEK_NOTES_SQL_HINT}
+                  today={today}
+                  onNotesChange={setWeekNotes}
+                />
+              ) : (
+              <>
+
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                   {phaseTypes.map((t) => (
@@ -1430,6 +1488,8 @@ export function MacrocycleCalendarPanel({ open, onClose, studentId, studentName,
                   </div>
                 </div>
               </div>
+              </>
+              )}
 
               {draft ? (
                 <PlanEditor

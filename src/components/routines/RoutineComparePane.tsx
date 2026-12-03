@@ -77,6 +77,7 @@ export function RoutineComparePane({
   // Lo que el alumno anotó en esa rutina (kilos y repeticiones por serie), para ver de dónde viene.
   const [logs, setLogs] = useState<ExerciseLogsByExercise>(new Map())
   const [extras, setExtras] = useState<TrainingExtras | null>(null)
+  const [logsLoaded, setLogsLoaded] = useState(false)
 
   useEffect(() => {
     let alive = true
@@ -107,8 +108,11 @@ export function RoutineComparePane({
     let alive = true
     setBlocks(null)
     setLogs(new Map())
+    setLogsLoaded(false)
     void fetchRoutineExerciseLogs(selected).then((m) => {
-      if (alive) setLogs(m)
+      if (!alive) return
+      setLogs(m)
+      setLogsLoaded(true)
     })
     setExtras(null)
     void fetchRoutineTrainingExtras(selected).then((m) => {
@@ -216,6 +220,12 @@ export function RoutineComparePane({
             {block.start_date || current ? (
               <p className="text-2xs text-ink-muted">
                 {block.start_date ? `${formatDate(block.start_date)}${block.end_date ? ` – ${formatDate(block.end_date)}` : ''}` : current?.name}
+              </p>
+            ) : null}
+            {logsLoaded && extras && logs.size === 0 && Object.keys(extras.days).length === 0 && Object.keys(extras.exercises).length === 0 ? (
+              // Lo que marca el alumno en el link se guarda desde mediados de noviembre de 2026: las rutinas anteriores no tienen registro.
+              <p className="rounded-lg bg-surface-elevated px-3 py-2 text-2xs text-ink-secondary">
+                El alumno no anotó nada en esta rutina desde su link (kilos, series ni días cerrados). Lo que marca en el link se guarda desde el 13/11/2026: las rutinas anteriores no tienen registro.
               </p>
             ) : null}
             {block.days.length === 0 ? <p className="text-body-sm text-ink-muted">Semana sin días.</p> : null}

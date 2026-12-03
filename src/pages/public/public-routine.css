@@ -889,3 +889,14 @@
 .hhr-level-bar span { display: block; height: 100%; border-radius: inherit; background: var(--complete); }
 .hhr-levels li.is-current .hhr-level-bar span { background: var(--ink); }
 .hhr-levels li.is-open .hhr-level-bar span { background: var(--muted); }
+.hhr-levels-goal { display: flex; align-items: center; gap: 12px; padding: 14px 16px; margin-bottom: 8px; border-radius: var(--r-md); background: var(--ink); color: var(--canvas); }
+.hhr-levels-goal div { display: grid; gap: 2px; min-width: 0; }
+.hhr-levels-goal b { font-size: 15px; font-weight: 800; overflow-wrap: anywhere; }
+.hhr-levels-goal small { font-size: 12px; opacity: .75; }
+.hhr-levels li.is-current .hhr-level-body { padding: 10px 12px; border-radius: 14px; border: 2px solid var(--brand); background: var(--brand-soft); }
+.hhr-levels li.is-current .hhr-level-dot { background: var(--brand); border-color: var(--brand); color: #fff; }
+.hhr-levels li.is-current .hhr-level-bar span { background: var(--brand); }
+.hhr-levels li.is-rest .hhr-level-body b { color: var(--ok); }
+.hhr-levels li.is-rest:not(.is-done):not(.is-current) .hhr-level-dot { color: transparent; }
+.hhr-levels li.is-open .hhr-level-body, .hhr-levels li.is-next .hhr-level-body { opacity: .8; }
+.hhr-levels-foot { margin: 8px 0 0; font-size: 12px; color: var(--muted); text-align: center; }

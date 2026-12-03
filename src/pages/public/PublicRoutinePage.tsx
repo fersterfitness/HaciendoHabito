@@ -720,6 +720,8 @@ export function PublicRoutinePage() {
                 current={{
                   name: routine.name,
                   level_name: routine.level_name,
+                  objective: routine.objective,
+                  end_date: routine.end_date,
                   weeksTotal: blocks.filter((b) => b.days.some((d) => d.exercises.length > 0)).length,
                   weeksDone: extras
                     ? blocks.filter((b) => {

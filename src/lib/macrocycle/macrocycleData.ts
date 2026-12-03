@@ -358,3 +358,43 @@ export async function syncWeekPhasesToCalendar(routineId: string, studentId: str
     await setWeekPhase({ studentId, week: w, phase: w.phase_type })
   }
 }
+
+// ───────────── Vista «Mes a mes» (feedback nov27, boceto 2) ─────────────
+
+export const WEEK_NOTES_SQL_HINT = 'Para anotar ajustes por semana falta correr en Supabase la migración 20261203120000_macrocycle_week_notes.sql.'
+
+/** Ajuste del entrenador por semana (lunes → nota). `ready` false = falta la migración. */
+export async function loadWeekNotes(studentId: string): Promise<{ notes: Map<string, string>; ready: boolean }> {
+  const { data, error } = await supabase.from('macrocycle_week_notes').select('week_start, note').eq('student_id', studentId)
+  if (error) return { notes: new Map(), ready: false }
+  return { notes: new Map(((data ?? []) as { week_start: string; note: string }[]).map((r) => [r.week_start, r.note])), ready: true }
+}
+
+/** Guarda (o borra, si queda vacía) la nota de una semana. Devuelve el error, si hubo. */
+export async function saveWeekNote(studentId: string, weekStart: string, note: string): Promise<string | null> {
+  const text = note.trim()
+  if (!text) {
+    const { error } = await supabase.from('macrocycle_week_notes').delete().eq('student_id', studentId).eq('week_start', weekStart)
+    return error?.message ?? null
+  }
+  const { error } = await supabase
+    .from('macrocycle_week_notes')
+    .upsert({ student_id: studentId, week_start: weekStart, note: text, updated_at: new Date().toISOString() }, { onConflict: 'student_id,week_start' })
+  return error?.message ?? null
+}
+
+export type DayLogSummary = { status: 'done' | 'missed' | null; effort: number | null; energy: number | null }
+
+/** Cierre, esfuerzo y energía de cada día de rutina que registró el alumno desde su link. */
+export async function loadDayLogSummaries(studentId: string): Promise<Map<string, DayLogSummary>> {
+  const { data, error } = await supabase
+    .from('routine_day_logs')
+    .select('routine_day_id, status, effort, energy')
+    .eq('student_id', studentId)
+    .range(0, 4999)
+  const out = new Map<string, DayLogSummary>()
+  if (error) return out
+  for (const r of (data ?? []) as ({ routine_day_id: string } & DayLogSummary)[])
+    out.set(r.routine_day_id, { status: r.status ?? null, effort: r.effort ?? null, energy: r.energy ?? null })
+  return out
+}
