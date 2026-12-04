@@ -3,7 +3,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { PublicRoutinePage } from './PublicRoutinePage'
-import { canPreviewRoutine, fetchSharedRoutine, saveSharedSet, type SharedRoutine } from '@/lib/routine/sharedRoutine'
+import { canPreviewRoutine, fetchSharedRoutine, fetchSharedRoutineEnabled, saveSharedSet, type SharedRoutine } from '@/lib/routine/sharedRoutine'
 import {
   EMPTY_DAY_LOG,
   fetchSharedExtras,
@@ -21,6 +21,7 @@ vi.mock('@/lib/routine/sharedRoutine', async (original) => ({
   fetchSharedRoutine: vi.fn(),
   saveSharedSet: vi.fn(),
   canPreviewRoutine: vi.fn(),
+  fetchSharedRoutineEnabled: vi.fn(),
 }))
 vi.mock('@/lib/routine/studentTrainingLog', async (original) => ({
   ...(await original<typeof import('@/lib/routine/studentTrainingLog')>()),
@@ -90,6 +91,7 @@ describe('registro del alumno en la rutina por link', () => {
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
     vi.clearAllMocks()
     vi.mocked(fetchSharedRoutine).mockResolvedValue(routine)
+    vi.mocked(fetchSharedRoutineEnabled).mockResolvedValue(true)
     vi.mocked(saveSharedDailyCheckin).mockResolvedValue(undefined)
     vi.mocked(saveSharedDayStatus).mockResolvedValue(undefined)
     vi.mocked(saveSharedExerciseFeedback).mockResolvedValue(undefined)
@@ -365,6 +367,16 @@ describe('registro del alumno en la rutina por link', () => {
       expect(items[0]?.querySelector('iframe')?.getAttribute('src')).toBe('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ')
       expect(items[1]?.querySelector('iframe')).toBeNull()
     })
+  })
+
+  it('modo explicación (feedback 04/12): sin habilitar, se ve entera, sin chequeo y sin poder anotar', async () => {
+    vi.mocked(fetchSharedRoutine).mockResolvedValue({ ...routine, routine: { ...routine.routine, id: 'r1' } })
+    vi.mocked(fetchSharedRoutineEnabled).mockResolvedValue(false)
+    await open({ exercises: {}, days: {} })
+    expect(host.querySelector('.hhr-preview')?.textContent).toContain('Tu rutina nueva')
+    expect(host.querySelector('.hhr-must')).toBeNull()
+    expect(host.querySelector('fieldset.hhr-ro')?.hasAttribute('disabled')).toBe(true)
+    expect(fetchSharedRoutineEnabled).toHaveBeenCalledWith('test-token', 'r1')
   })
 
   it('vista previa del entrenador: sin chequeo obligatorio y con el aviso arriba', async () => {

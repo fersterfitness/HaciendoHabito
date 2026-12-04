@@ -158,6 +158,15 @@ export function sharedRoutineFeedbackUrl(fb: NonNullable<SharedRoutine['feedback
 }
 
 /** El alumno abre el link sin sesión: va por el cliente anónimo. */
+/**
+ * Feedback 04/12 (7): ¿la rutina ya está habilitada para el alumno? Sin la migración 20261204130000 (o si
+ * falla) devuelve true: el link se comporta como siempre.
+ */
+export async function fetchSharedRoutineEnabled(token: string, routineId: string): Promise<boolean> {
+  const { data, error } = await supabasePublic.rpc('shared_routine_enabled', { p_token: token, p_routine_id: routineId })
+  return error ? true : data !== false
+}
+
 export async function fetchSharedRoutine(token: string): Promise<SharedRoutine | null> {
   const { data, error } = await supabasePublic.rpc('get_shared_routine', { p_token: token })
   if (error) throw new Error(error.message)

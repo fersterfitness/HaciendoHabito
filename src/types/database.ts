@@ -612,6 +612,8 @@ export interface Routine {
   /** Alumno eliminado: la rutina se conserva con su nombre (student_id queda NULL). */
   former_student_id?: string | null
   former_student_name?: string | null
+  /** Feedback 04/12: cuándo se habilitó para que el alumno registre (null = modo explicación; undefined = sin la migración). */
+  student_enabled_at?: string | null
   created_at: string
   updated_at: string
   student?: Student

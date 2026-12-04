@@ -13,6 +13,7 @@ import { useRoutines } from '@/hooks/useRoutines'
 import { useAuthStore } from '@/stores/authStore'
 import { Header } from '@/components/layout/Header'
 import { Button } from '@/components/ui/Button'
+import { confirmDialog } from '@/components/ui/dialogs'
 import { Input, Textarea, Select } from '@/components/ui/Input'
 import { Badge } from '@/components/ui/Badge'
 import { Spinner } from '@/components/ui/Spinner'
@@ -348,6 +349,22 @@ export function RoutineDetailPage() {
     setRoutine((prev) =>
       prev ? { ...prev, status, ...(completed_at !== undefined ? { completed_at } : {}) } : prev,
     )
+  }
+
+  async function setStudentEnabled(on: boolean) {
+    if (!routine || !id) return
+    if (!on) {
+      const ok = await confirmDialog({
+        title: '¿Volver a modo explicación?',
+        description: 'El alumno deja de poder anotar y no ve chequeos ni encuestas hasta que la habilites de nuevo. Lo que ya registró no se borra.',
+        confirmLabel: 'Volver a modo explicación',
+      })
+      if (!ok) return
+    }
+    const student_enabled_at = on ? new Date().toISOString() : null
+    // updateRoutine ya avisa si falla o si se guardó.
+    if (!(await updateRoutine(id, { student_enabled_at }))) return
+    setRoutine((prev) => (prev ? { ...prev, student_enabled_at } : prev))
   }
 
   // ── Delete ────────────────────────────────────────────────────────────────
@@ -1363,6 +1380,26 @@ export function RoutineDetailPage() {
                   </>
                 ) : null}
               </dl>
+            ) : null}
+            {/* Feedback 04/12 (7): modo explicación hasta que el entrenador la habilita para el alumno. */}
+            {routine.student_id && routine.student_enabled_at !== undefined ? (
+              routine.student_enabled_at === null ? (
+                <div className="hh-alert hh-alert-warning flex w-full flex-wrap items-center gap-2 rounded-xl px-3 py-2 text-xs text-ink-secondary">
+                  <span className="min-w-0 flex-1">
+                    <b className="text-ink-primary">Modo explicación.</b> En su link el alumno la ve entera, sin chequeos ni encuestas y sin poder anotar: ideal para grabarle el video. Cuando la habilites, pasa a ser suya y las semanas se desbloquean de a una.
+                  </span>
+                  <Button size="sm" onClick={() => void setStudentEnabled(true)}>
+                    Habilitar al alumno
+                  </Button>
+                </div>
+              ) : (
+                <p className="flex w-full flex-wrap items-center gap-x-2 text-3xs text-ink-muted">
+                  Habilitada para el alumno el {formatDate(routine.student_enabled_at)}.
+                  <Button variant="ghost" size="sm" className="h-6 px-1.5 text-3xs" onClick={() => void setStudentEnabled(false)}>
+                    Volver a modo explicación
+                  </Button>
+                </p>
+              )
             ) : null}
           </div>
         ) : (

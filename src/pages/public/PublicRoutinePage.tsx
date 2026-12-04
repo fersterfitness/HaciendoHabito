@@ -8,6 +8,7 @@ import {
   exerciseDetails,
   fetchSharedPastRoutine,
   fetchSharedRoutine,
+  fetchSharedRoutineEnabled,
   formatKg,
   groupExercises,
   saveSharedSet,
@@ -238,9 +239,12 @@ export function PublicRoutinePage() {
     }
   }, [wantsPreview, token])
   const coachView = wantsCoach && preview === 'on'
-  const gatesOff = pastView || (preview === 'on' && (coachView || !previewGates))
-  // Sin tocar nada: «Ver como profe» o una rutina anterior.
-  const viewOnly = coachView || pastView
+  // Feedback 04/12 (7): modo explicación, hasta que el entrenador habilita la rutina para el alumno.
+  const [enabled, setEnabled] = useState<boolean | null>(null)
+  const preparing = enabled === false && !pastView
+  const gatesOff = pastView || preparing || (preview === 'on' && (coachView || !previewGates))
+  // Sin tocar nada: «Ver como profe», una rutina anterior o la rutina todavía sin habilitar.
+  const viewOnly = coachView || pastView || preparing
   // Notas para el alumno: en «Ver como profe» se leen y escriben con la sesión del entrenador.
   const [coachEdit, setCoachEdit] = useState<{ ownerId: string; studentId: string; notes: Record<string, CoachNote> } | null>(null)
   useEffect(() => {
@@ -321,6 +325,17 @@ export function PublicRoutinePage() {
 
   const data = state.status === 'ok' ? state.data : null
   const routine = data?.routine ?? null
+  const routineId = routine?.id ?? null
+  useEffect(() => {
+    if (!routineId || pastView) return
+    let alive = true
+    void fetchSharedRoutineEnabled(token, routineId).then((ok) => {
+      if (alive) setEnabled(ok)
+    })
+    return () => {
+      alive = false
+    }
+  }, [token, routineId, pastView, data])
   const firstName = niceCase(data?.student_first_name)
 
   useEffect(() => {
@@ -439,7 +454,7 @@ export function PublicRoutinePage() {
   // Feedback nov19: la semana en curso sale del avance del alumno, no de las fechas del bloque.
   const currentWeek = extras ? progressWeekIndex(blocks, progressInput(extras, logged)) : currentBlockIndex(blocks, today)
   // Semanas como niveles: las de adelante se desbloquean al cerrar la anterior (en la vista previa, todas abiertas).
-  const lockedWeek = (i: number) => !!extras && preview !== 'on' && !pastView && i > currentWeek
+  const lockedWeek = (i: number) => !!extras && preview !== 'on' && !pastView && !preparing && i > currentWeek
   // Días de la semana en curso que todavía no cerró («Terminé este entrenamiento» o «No pude entrenar»).
   const unclosedDays =
     extras && blocks.length > currentWeek + 1
@@ -635,6 +650,12 @@ export function PublicRoutinePage() {
           <span>
             <b>Vista del entrenador.</b> Ves lo que cargó {firstName || 'el alumno'}: series, kilos, chequeos y notas. No se puede modificar nada
             {coachEdit ? '; solo podés dejarle una nota en cada ejercicio.' : '.'}
+          </span>
+        </div>
+      ) : preparing ? (
+        <div className="hhr-preview" role="status">
+          <span>
+            <b>Tu rutina nueva.</b> Mirala con calma{firstName ? `, ${firstName}` : ''}: tu entrenador te la va a explicar. Cuando la habilite vas a poder anotar tus series y se van a desbloquear las semanas.
           </span>
         </div>
       ) : pastView ? (
