@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button'
 import { PhaseTypesEditor } from '@/components/routines/PhaseTypesEditor'
 import { blockColor, blockTypeLabel } from '@/lib/macrocycle/macrocycle'
 import { usePhaseTypes } from '@/lib/macrocycle/phaseTypes'
+import { MESO_COLORS } from '@/lib/macrocycle/structure'
 import { blueprintLibraryRoutineId, blueprintRoutineGroup } from '@/lib/routine/blueprintFolders'
 import { weekDatesFromStart } from '@/lib/routine/routineBlueprint'
 import { controlSmClassName } from '@/lib/formControlClasses'
@@ -94,6 +95,24 @@ export function PresetMacroCalendar({
   }, [slots, variantBySlot])
 
   const totalWeeks = rows.reduce((n, r) => Math.max(n, r.offset + Math.max(r.weeks.length, 1)), 0)
+
+  /** Feedback 04/12 (9): como en la Línea general, cada mesociclo es una banda de color con sus semanas. */
+  const mesoSpans = useMemo(() => {
+    const out: { meso: string; start: number; weeks: number; color: string }[] = []
+    for (const r of rows) {
+      const len = Math.max(r.weeks.length, 1)
+      const last = out[out.length - 1]
+      if (last && last.meso === r.slot.meso) last.weeks = r.offset + len - last.start
+      else out.push({ meso: r.slot.meso, start: r.offset, weeks: len, color: MESO_COLORS[out.length % MESO_COLORS.length]! })
+    }
+    return out
+  }, [rows])
+  const colorOfMeso = (meso: string) => mesoSpans.find((s) => s.meso === meso)?.color ?? MESO_COLORS[0]!
+  /** Etapa de cada semana del macrociclo (la fase marcada en la rutina que cae en esa semana). */
+  const weekStage = Array.from({ length: totalWeeks }, (_, i) => {
+    const r = rows.find((x) => i >= x.offset && i < x.offset + Math.max(x.weeks.length, 1))
+    return { label: r ? blockTypeLabel(r.weeks[i - r.offset]?.phase_type) : null, color: r ? colorOfMeso(r.slot.meso) : null }
+  })
   const editingRow = editing ? rows.find((r) => r.bp.id === editing.bpId) : null
   const editingWeek = editingRow && editing ? editingRow.weeks[editing.index] : null
 
@@ -127,8 +146,8 @@ export function PresetMacroCalendar({
         <div className="min-w-0">
           <h3 className="text-sm font-semibold text-ink-primary">Calendario · {macroName}</h3>
           <p className="text-2xs text-ink-muted">
-            Las rutinas de cada mesociclo, una detrás de otra. Tocá una semana para marcar su fase: al asignar la rutina a un alumno, la fase
-            pasa a su calendario con las fechas reales.
+            Macrociclo › Mesociclo › Semana, como la Línea general del alumno: las rutinas de cada mesociclo van una detrás de otra. Tocá una
+            semana de una rutina para marcar su etapa: al asignarla a un alumno, pasa a su calendario con las fechas reales.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -160,9 +179,25 @@ export function PresetMacroCalendar({
       ) : (
         <div className="overflow-x-auto rounded-lg border border-surface-border">
           <div style={{ width: NAME_W + totalWeeks * CELL_W }}>
+            <div className="flex border-b border-surface-border text-3xs">
+              <div className="shrink-0 px-2 py-1.5 font-semibold uppercase text-ink-muted" style={{ width: NAME_W }}>
+                Mesociclo
+              </div>
+              {mesoSpans.map((s) => (
+                <div key={s.meso || '__none__'} className="shrink-0 px-0.5 py-1" style={{ width: s.weeks * CELL_W }}>
+                  <div
+                    className="truncate rounded-md px-2 py-1 font-semibold text-ink-primary"
+                    style={{ background: `${s.color}33`, boxShadow: `inset 3px 0 0 ${s.color}` }}
+                    title={`${s.meso || 'Sin mesociclo'} · ${s.weeks} sem`}
+                  >
+                    {s.meso || 'Sin mesociclo'} <span className="font-normal text-ink-muted">· {s.weeks} sem</span>
+                  </div>
+                </div>
+              ))}
+            </div>
             <div className="flex border-b border-surface-border bg-surface-panel text-3xs text-ink-muted">
-              <div className="sticky left-0 z-10 shrink-0 bg-surface-panel px-2 py-1.5" style={{ width: NAME_W }}>
-                Rutina
+              <div className="shrink-0 bg-surface-panel px-2 py-1.5 font-semibold uppercase" style={{ width: NAME_W }}>
+                Semana
               </div>
               {Array.from({ length: totalWeeks }, (_, i) => (
                 <div key={i} className="shrink-0 border-l border-surface-border/60 px-1 py-1.5 text-center" style={{ width: CELL_W }}>
@@ -171,17 +206,28 @@ export function PresetMacroCalendar({
                 </div>
               ))}
             </div>
-            {rows.map(({ slot, bp, weeks, offset }, rowIdx) => {
-              const newMeso = rowIdx === 0 || rows[rowIdx - 1]!.slot.meso !== slot.meso
+            <div className="flex border-b border-surface-border text-3xs">
+              <div className="shrink-0 px-2 py-1.5 font-semibold uppercase text-ink-muted" style={{ width: NAME_W }}>
+                Etapa
+              </div>
+              {weekStage.map((w, i) => (
+                <div key={i} className="shrink-0 px-0.5 py-1" style={{ width: CELL_W }}>
+                  <div
+                    className="truncate rounded px-0.5 py-1 text-center font-semibold text-ink-primary"
+                    style={w.color ? { background: `${w.color}${w.label ? '40' : '14'}` } : undefined}
+                    title={w.label ?? 'Sin etapa'}
+                  >
+                    {w.label ?? '—'}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="border-b border-surface-border/60 px-2 py-1 text-3xs font-semibold uppercase text-ink-muted">Rutinas</div>
+            {rows.map(({ slot, bp, weeks, offset }) => {
               return (
                 <div key={slot.key}>
-                  {newMeso ? (
-                    <div className="sticky left-0 border-b border-surface-border/60 bg-surface-base px-2 py-1 text-3xs font-semibold text-ink-muted" style={{ width: NAME_W }}>
-                      {slot.meso || 'Sin mesociclo'}
-                    </div>
-                  ) : null}
                   <div className="flex items-center border-b border-surface-border/60">
-                    <div className="sticky left-0 z-10 shrink-0 bg-surface-card px-2 py-1.5" style={{ width: NAME_W }}>
+                    <div className="shrink-0 px-2 py-1.5" style={{ width: NAME_W, boxShadow: `inset 3px 0 0 ${colorOfMeso(slot.meso)}` }}>
                       <p className="truncate text-2xs font-medium text-ink-primary" title={slot.label}>
                         {slot.label}
                       </p>

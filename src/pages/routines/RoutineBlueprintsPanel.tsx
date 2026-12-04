@@ -24,7 +24,7 @@ import {
 } from '@/lib/routine/blueprintFolders'
 import { ensureLibraryRoutineForBlueprint } from '@/lib/routine/libraryRoutine'
 import { BlueprintFromStudentRoutineModal } from '@/components/routines/BlueprintFromStudentRoutineModal'
-import { promptDialog } from '@/components/ui/dialogs'
+import { confirmDialog, promptDialog } from '@/components/ui/dialogs'
 import { PresetMacroCalendar } from '@/components/routines/PresetMacroCalendar'
 
 /** Lista de plantillas guardadas desde el detalle de rutina (pestaña dentro de Rutinas). */
@@ -354,6 +354,43 @@ export function RoutineBlueprintsPanel() {
     await openLibraryEditor(data as RoutineBlueprint)
   }
 
+  /**
+   * Feedback 04/12 (9): borrar un macrociclo, mesociclo o rutina (carpeta) con todo lo que tiene adentro.
+   * Las rutinas ya asignadas a alumnos no se tocan; sí se borra la copia de biblioteca de cada variante.
+   */
+  async function deleteGroup(level: 'macro' | 'meso' | 'rutina', macroName: string, mesoName = '', rutinaName = '') {
+    if (!user) return
+    const targets = items.filter(
+      (bp) =>
+        (bp.category?.trim() || '') === macroName &&
+        (level === 'macro' || (bp.subcategory?.trim() || '') === mesoName) &&
+        (level !== 'rutina' || blueprintRoutineGroup(bp) === rutinaName),
+    )
+    if (targets.length === 0) return
+    const real = targets.filter((bp) => !isBlueprintFolderPlaceholder(bp))
+    const what = level === 'macro' ? 'el macrociclo' : level === 'meso' ? 'el mesociclo' : 'la rutina'
+    const name = level === 'macro' ? macroName : level === 'meso' ? mesoName : rutinaName
+    const ok = await confirmDialog({
+      title: `¿Borrar ${what} «${name}»?`,
+      description: real.length
+        ? `Se borran también ${real.length === 1 ? 'la variante que tiene adentro' : `las ${real.length} variantes que tiene adentro`}. No afecta rutinas ya asignadas a alumnos. No se puede deshacer.`
+        : 'Está vacío. No afecta rutinas ya asignadas a alumnos.',
+      confirmLabel: 'Borrar',
+      variant: 'danger',
+    })
+    if (!ok) return
+    const libraryIds = real.map((bp) => blueprintLibraryRoutineId(bp)).filter((id): id is string => !!id)
+    if (libraryIds.length) await supabase.from('routines').delete().in('id', libraryIds).eq('owner_id', user.id)
+    const { error } = await supabase.from('routine_blueprints').delete().in('id', targets.map((bp) => bp.id)).eq('owner_id', user.id)
+    if (error) {
+      toast.error(error.message)
+      return
+    }
+    if (level === 'macro' && calendarFor === macroName) setCalendarFor(null)
+    toast.success(level === 'macro' ? 'Macrociclo borrado' : level === 'meso' ? 'Mesociclo borrado' : 'Rutina borrada')
+    void load()
+  }
+
   async function handleDelete() {
     if (!deleteId) return
     setDeleting(true)
@@ -444,6 +481,18 @@ export function RoutineBlueprintsPanel() {
                   </button>
                 )}
                 {isReal && (
+                  <Button
+                    variant="ghost"
+                    size="iconSm"
+                    type="button"
+                    onClick={() => void deleteGroup('macro', cat)}
+                    className="text-ink-muted hover:bg-status-expired/10 hover:text-status-expired"
+                    title="Borrar macrociclo"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </Button>
+                )}
+                {isReal && (
                   <button
                     type="button"
                     onClick={() => setCalendarFor((c) => (c === cat ? null : cat))}
@@ -490,6 +539,16 @@ export function RoutineBlueprintsPanel() {
                           >
                             <Pencil className="h-2.5 w-2.5" />
                           </button>
+                          <Button
+                            variant="ghost"
+                            size="iconSm"
+                            type="button"
+                            onClick={() => void deleteGroup('meso', isReal ? cat : '', sub)}
+                            className="text-ink-muted hover:bg-status-expired/10 hover:text-status-expired"
+                            title="Borrar mesociclo"
+                          >
+                            <Trash2 className="h-2.5 w-2.5" />
+                          </Button>
                           {isReal ? (
                             <button
                               type="button"
@@ -517,6 +576,16 @@ export function RoutineBlueprintsPanel() {
                                   >
                                     <Pencil className="h-2.5 w-2.5" />
                                   </button>
+                                  <Button
+                                    variant="ghost"
+                                    size="iconSm"
+                                    type="button"
+                                    onClick={() => void deleteGroup('rutina', isReal ? cat : '', sub, rut)}
+                                    className="text-ink-muted hover:bg-status-expired/10 hover:text-status-expired"
+                                    title="Borrar rutina"
+                                  >
+                                    <Trash2 className="h-2.5 w-2.5" />
+                                  </Button>
                                   {isReal && sub ? (
                                     <button
                                       type="button"
