@@ -370,7 +370,7 @@ describe('registro del alumno en la rutina por link', () => {
   })
 
   it('modo explicación (feedback 04/12): sin habilitar, se ve entera, sin chequeo y sin poder anotar', async () => {
-    vi.mocked(fetchSharedRoutine).mockResolvedValue({ ...routine, routine: { ...routine.routine, id: 'r1' } })
+    vi.mocked(fetchSharedRoutine).mockResolvedValue({ ...routine, routine: { ...routine.routine!, id: 'r1' } })
     vi.mocked(fetchSharedRoutineEnabled).mockResolvedValue(false)
     await open({ exercises: {}, days: {} })
     expect(host.querySelector('.hhr-preview')?.textContent).toContain('Tu rutina nueva')

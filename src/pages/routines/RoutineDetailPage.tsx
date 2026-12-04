@@ -1,3 +1,4 @@
+import { seriesPlanWithKg } from '@/lib/routine/seriesPlanUtils'
 import { lazy, Suspense, useEffect, useState, useCallback, useMemo, useRef } from 'react'
 import type { SheetTab } from '@/pages/students/studentDetail/studentDetailShared'
 
@@ -911,8 +912,11 @@ export function RoutineDetailPage() {
       const meta: ExerciseMeta = {}
       if (e.percent_rm != null) meta.percent1rm = String(e.percent_rm)
       if (preset.kind === 'circuit' && idx === 0 && preset.block_note) meta.circuitNote = preset.block_note
-      const technical_notes = buildExerciseTechnicalNotes('', meta) || null
-      const rm = e.percent_rm != null ? resolveRmKgForExercise(rmLookup, e.exercise_id!, e.name) : undefined
+      if (e.rest_text?.trim()) meta.restText = e.rest_text.trim()
+      if (e.rpe != null) meta.rpeText = String(e.rpe)
+      const rm = e.percent_rm != null || e.series_plan?.length ? resolveRmKgForExercise(rmLookup, e.exercise_id!, e.name) : undefined
+      if (e.series_plan?.length) meta.seriesPlan = seriesPlanWithKg(e.series_plan, rm)
+      const technical_notes = buildExerciseTechnicalNotes(e.notes?.trim() ?? '', meta) || null
       return {
         day_id: dayId,
         exercise_id: e.exercise_id!,
@@ -956,7 +960,9 @@ export function RoutineDetailPage() {
 
   /** Arma el patch del ejercicio para una semana del método (reps, %RM→peso, RPE, RIR, descanso, aclaración). */
   function buildWeekPatch(ex: ExWithExercise, wk: NonNullable<TrainingMethod['week_plan']>[number], method: TrainingMethod): Partial<RoutineExercise> {
-    const { userNotes, meta } = parseExerciseMeta(ex.technical_notes)
+    const parsed = parseExerciseMeta(ex.technical_notes)
+    const meta = parsed.meta
+    const userNotes = wk.note?.trim() || parsed.userNotes
     const patch: Partial<RoutineExercise> = { training_method_id: method.id }
     if (wk.reps_scheme?.trim()) patch.reps_scheme = wk.reps_scheme.trim()
     if (method.default_sets != null) patch.sets = method.default_sets
@@ -964,6 +970,11 @@ export function RoutineDetailPage() {
     if (wk.rpe != null) { patch.rpe = wk.rpe; meta.rpeText = String(wk.rpe) }
     if (wk.rest_seconds != null) { patch.rest_seconds = wk.rest_seconds; meta.restText = String(wk.rest_seconds) }
     if (wk.block_note?.trim()) meta.circuitNote = wk.block_note.trim()
+    if (wk.rest_text?.trim()) meta.restText = wk.rest_text.trim()
+    if (wk.series_plan?.length) {
+      meta.seriesPlan = seriesPlanWithKg(wk.series_plan, resolveRmKgForExercise(rmLookup, ex.exercise_id, ex.exercise?.name))
+      if (method.default_sets == null) patch.sets = wk.series_plan.length
+    }
 
     const pct = wk.percent_rm ?? null
     patch.percent_rm = pct

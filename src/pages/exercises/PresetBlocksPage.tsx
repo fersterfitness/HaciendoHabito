@@ -18,6 +18,9 @@ import type {
   PresetBlockExercise,
 } from '@/types/database'
 import { cn } from '@/lib/utils'
+import { SeriesPlanEditor } from '@/components/exercises/SeriesPlanEditor'
+import { cleanSeriesPlan } from '@/lib/routine/seriesPlanUtils'
+import { parseRestToSeconds } from '@/pages/routines/detail/routineDetailShared'
 import toast from 'react-hot-toast'
 
 type BlockRow = PresetBlock & { category?: PresetBlockCategory | null }
@@ -60,6 +63,7 @@ export function PresetBlocksPage() {
   const [exercises, setExercises] = useState<PresetBlockExercise[]>([emptyExercise()])
   const [saving, setSaving] = useState(false)
   const [openWeeks, setOpenWeeks] = useState<Set<number>>(new Set())
+  const [openSeries, setOpenSeries] = useState<Set<number>>(new Set())
 
   const reload = useCallback(async () => {
     if (!user) return
@@ -166,6 +170,10 @@ export function PresetBlocksPage() {
         is_superset: kind === 'circuit',
         superset_group: kind === 'circuit' ? 1 : null,
         weeks: e.weeks && e.weeks.some((w) => w.reps_scheme || w.percent_rm != null || w.sets != null) ? e.weeks : null,
+        rest_text: e.rest_text?.trim() || null,
+        rest_seconds: e.rest_text?.trim() ? parseRestToSeconds(e.rest_text) : e.rest_seconds,
+        notes: e.notes?.trim() || null,
+        series_plan: cleanSeriesPlan(e.series_plan),
       }))
     if (clean.length === 0) return toast.error('Agregá al menos un ejercicio')
 
@@ -327,13 +335,32 @@ export function PresetBlocksPage() {
                       <TextField label="Reps" value={ex.reps_scheme} onChange={(v) => patchExercise(i, { reps_scheme: v })} placeholder="10" />
                       <TextField
                         label="Descanso"
-                        value={ex.rest_seconds != null ? String(ex.rest_seconds) : ''}
-                        onChange={(v) => patchExercise(i, { rest_seconds: v.trim() ? Number(v) || null : null })}
-                        placeholder="seg"
+                        value={ex.rest_text ?? (ex.rest_seconds != null ? String(ex.rest_seconds) : '')}
+                        onChange={(v) => patchExercise(i, { rest_text: v })}
+                        placeholder="20'' / 2'"
                       />
                       <NumField label="RPE" value={ex.rpe} onChange={(v) => patchExercise(i, { rpe: v })} />
                       <NumField label="RIR" value={ex.rir} onChange={(v) => patchExercise(i, { rir: v })} />
                       <NumField label="% RM" value={ex.percent_rm} onChange={(v) => patchExercise(i, { percent_rm: v })} />
+                    </div>
+                    <TextField label="Notas técnicas" value={ex.notes ?? ''} onChange={(v) => patchExercise(i, { notes: v })} placeholder="Ej: bajar en 3'', pausa abajo" />
+                    <div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="-ml-2 text-brand-secondary"
+                        icon={openSeries.has(i) ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
+                        onClick={() => setOpenSeries((p) => { const n = new Set(p); if (n.has(i)) n.delete(i); else n.add(i); return n })}
+                      >
+                        RPE y plan por serie{cleanSeriesPlan(ex.series_plan) ? ' · cargado' : ''}
+                      </Button>
+                      {openSeries.has(i) && (
+                        <div className="mt-1">
+                          <SeriesPlanEditor sets={ex.sets} value={ex.series_plan} onChange={(next) => patchExercise(i, { series_plan: next })} />
+                          <p className="mt-1 text-3xs text-ink-muted">El kg de cada serie se calcula con el 1RM del alumno al pegarlo en la rutina.</p>
+                        </div>
+                      )}
                     </div>
                     {weeksCount > 1 && (
                       <div>

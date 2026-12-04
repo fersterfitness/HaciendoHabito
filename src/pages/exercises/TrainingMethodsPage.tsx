@@ -1,7 +1,10 @@
 import { cn } from '@/lib/utils'
 import { controlMdClassName } from '@/lib/formControlClasses'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Plus, Pencil, Trash2, Layers, X } from 'lucide-react'
+import { Plus, Pencil, Trash2, Layers, X, ChevronDown, ChevronRight } from 'lucide-react'
+import { SeriesPlanEditor } from '@/components/exercises/SeriesPlanEditor'
+import { cleanSeriesPlan } from '@/lib/routine/seriesPlanUtils'
+import { parseRestToSeconds } from '@/pages/routines/detail/routineDetailShared'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/stores/authStore'
 import { Header } from '@/components/layout/Header'
@@ -32,6 +35,7 @@ export function TrainingMethodsPage() {
   const [methodSets, setMethodSets] = useState('')
   const [methodGuide, setMethodGuide] = useState('')
   const [methodWeekPlan, setMethodWeekPlan] = useState<TrainingMethodWeek[]>([])
+  const [openSeries, setOpenSeries] = useState<Set<number>>(new Set())
   const [saving, setSaving] = useState(false)
   const [deleteMethod, setDeleteMethod] = useState<MethodRow | null>(null)
   const [formOpen, setFormOpen] = useState(false)
@@ -136,8 +140,11 @@ export function TrainingMethodsPage() {
             percent_rm: w.percent_rm ?? null,
             rpe: w.rpe ?? null,
             rir: w.rir ?? null,
-            rest_seconds: w.rest_seconds ?? null,
+            rest_seconds: w.rest_text?.trim() ? parseRestToSeconds(w.rest_text) : (w.rest_seconds ?? null),
             block_note: w.block_note?.trim() || null,
+            rest_text: w.rest_text?.trim() || null,
+            note: w.note?.trim() || null,
+            series_plan: cleanSeriesPlan(w.series_plan),
           }))
         : null,
     }
@@ -285,7 +292,7 @@ export function TrainingMethodsPage() {
                 <div>
                   <p className="text-xs font-semibold text-ink-primary">Plan por semana (opcional)</p>
                   <p className="text-3xs text-ink-muted">
-                    Reps, % RM, RPE, RIR, descanso y aclaración por semana. Al aplicar el método, cada semana copia su valor.
+                    Reps, % RM, RPE, RIR, descanso, notas y plan por serie de cada semana. Al aplicar el método, cada semana copia su valor.
                   </p>
                 </div>
                 <Button
@@ -348,13 +355,41 @@ export function TrainingMethodsPage() {
                             <input type="number" value={w.rir ?? ''} onChange={(e) => upd({ rir: e.target.value === '' ? null : Number(e.target.value) })} className={numCls} />
                           </label>
                           <label className="text-3xs text-ink-muted">
-                            Descanso (s)
-                            <input type="number" value={w.rest_seconds ?? ''} onChange={(e) => upd({ rest_seconds: e.target.value === '' ? null : Number(e.target.value) })} className={numCls} />
+                            Descanso
+                            <input
+                              value={w.rest_text ?? (w.rest_seconds != null ? String(w.rest_seconds) : '')}
+                              onChange={(e) => upd({ rest_text: e.target.value })}
+                              placeholder="20'' / 2'"
+                              className={numCls}
+                            />
                           </label>
-                          <label className="col-span-2 sm:col-span-6 text-3xs text-ink-muted">
+                          <label className="col-span-2 sm:col-span-3 text-3xs text-ink-muted">
                             Aclaración del bloque
                             <input value={w.block_note ?? ''} onChange={(e) => upd({ block_note: e.target.value || null })} placeholder="ej: 3 vueltas, 1' pausa" className={numCls} />
                           </label>
+                          <label className="col-span-2 sm:col-span-3 text-3xs text-ink-muted">
+                            Notas técnicas
+                            <input value={w.note ?? ''} onChange={(e) => upd({ note: e.target.value })} placeholder="ej: bajar en 3'', pausa abajo" className={numCls} />
+                          </label>
+                        </div>
+                        <div className="mt-1">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="-ml-2 text-brand-secondary"
+                            icon={openSeries.has(i) ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
+                            onClick={() => setOpenSeries((p) => { const n = new Set(p); if (n.has(i)) n.delete(i); else n.add(i); return n })}
+                          >
+                            RPE y plan por serie{cleanSeriesPlan(w.series_plan) ? ' · cargado' : ''}
+                          </Button>
+                          {openSeries.has(i) && (
+                            <SeriesPlanEditor
+                              sets={methodSets.trim() ? Number(methodSets) : (w.reps_scheme?.split(',').filter((x) => x.trim()).length ?? 0)}
+                              value={w.series_plan}
+                              onChange={(next) => upd({ series_plan: next })}
+                            />
+                          )}
                         </div>
                       </div>
                     )

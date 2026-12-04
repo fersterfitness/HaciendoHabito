@@ -1,3 +1,5 @@
+import type { SeriesPlanEntry } from '@/lib/routine/exerciseMeta'
+
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
 export type AppRole = 'admin' | 'trainer' | 'nutritionist' | 'psychologist' | 'student'
@@ -681,6 +683,10 @@ export interface PresetBlockExercise {
   percent_rm: number | null
   /** Plan por semana opcional (reps/% por semana). */
   weeks?: PresetBlockExerciseWeek[] | null
+  /** Feedback 04/12 (8): como en la rutina. Descanso en texto (20'' / 2'), nota técnica y plan serie por serie. */
+  rest_text?: string | null
+  notes?: string | null
+  series_plan?: SeriesPlanEntry[] | null
 }
 
 export interface PresetBlockPayload {
@@ -717,6 +723,10 @@ export interface TrainingMethodWeek {
   rest_seconds: number | null
   /** Aclaración del bloque para esa semana (ej. vueltas/pausa del circuito). */
   block_note: string | null
+  /** Feedback 04/12 (8): descanso en texto, nota técnica del ejercicio y plan serie por serie de esa semana. */
+  rest_text?: string | null
+  note?: string | null
+  series_plan?: SeriesPlanEntry[] | null
 }
 
 export interface TrainingMethod {
