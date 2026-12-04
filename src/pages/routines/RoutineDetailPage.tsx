@@ -38,7 +38,7 @@ import { RoutineComparePane } from '@/components/routines/RoutineComparePane'
 import { ExerciseLogsContext, fetchRoutineExerciseLogs, type ExerciseLogsByExercise } from '@/lib/routine/exerciseLogs'
 import { TrainingExtrasContext, fetchRoutineTrainingExtras, type TrainingExtras } from '@/lib/routine/studentTrainingLog'
 import { activateRoutineDraft } from '@/lib/routine/routineDraft'
-import { CoachNotesContext, fetchCoachNoteItems, fetchCoachNotes, type CoachNote, type CoachNoteItem, type CoachNotesState } from '@/lib/routine/coachNotes'
+import { CoachNotesContext, fetchCoachNoteItems, fetchCoachNotes, siblingTargets, type CoachNote, type CoachNoteItem, type CoachNotesState } from '@/lib/routine/coachNotes'
 import { CheckinAverages } from '@/components/routines/CheckinAverages'
 import { MacrocycleCalendarPanel } from '@/components/routines/MacrocycleCalendarPanel'
 import { setWeekPhase } from '@/lib/macrocycle/macrocycleData'
@@ -143,9 +143,10 @@ export function RoutineDetailPage() {
                 return list.some((n) => n.id === item.id) ? list.map((n) => (n.id === item.id ? item : n)) : [...list, item]
               }),
             onItemDeleted: (itemId) => setCoachNoteItems((prev) => (prev ?? []).filter((n) => n.id !== itemId)),
+            siblings: (target) => siblingTargets(blocks, target),
           }
         : null,
-    [user, coachStudentId, coachNotes, coachNoteItems],
+    [user, coachStudentId, coachNotes, coachNoteItems, blocks],
   )
   // v2 · Pantalla dividida con otra rutina del alumno; queda abierta para la próxima rutina que se arme.
   const [comparing, setComparing] = useState(() => {

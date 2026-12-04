@@ -1,23 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { noteItemsFor, type CoachNoteItem } from './coachNotes'
+import { siblingTargets } from './coachNotes'
 
-const base = { created_at: '2026-11-24T10:00:00Z', seen_at: null }
-const items: CoachNoteItem[] = [
-  { ...base, id: '1', exercise_id: 'sentadilla-sem2', day_id: null, circuit_group: null, note: 'Bajá lento' },
-  { ...base, id: '2', exercise_id: 'sentadilla-sem2', day_id: null, circuit_group: null, note: 'Subí 2,5 kg' },
-  { ...base, id: '3', exercise_id: 'sentadilla-sem1', day_id: null, circuit_group: null, note: 'Otra semana' },
-  { ...base, id: '4', exercise_id: null, day_id: 'dia-a', circuit_group: 7, note: 'Descanso 2 min entre vueltas' },
-  { ...base, id: '5', exercise_id: null, day_id: 'dia-b', circuit_group: 7, note: 'Otro día' },
+const ex = (id: string, lib: string, sort_order: number, group: number | null = null) => ({ id, exercise_id: lib, sort_order, is_superset: group != null, superset_group: group })
+const weeks = [
+  { days: [{ id: 'w1d1', sort_order: 0, exercises: [ex('a1', 'sentadilla', 0), ex('b1', 'press', 1, 7), ex('c1', 'remo', 2, 7)] }] },
+  { days: [{ id: 'w2d1', sort_order: 0, exercises: [ex('a2', 'sentadilla', 0), ex('b2', 'press', 1, 9), ex('c2', 'remo', 2, 9)] }] },
 ]
 
-describe('notas para el alumno por semana y circuito', () => {
-  it('trae todas las notas del ejercicio de esa semana y ninguna de otra', () => {
-    expect(noteItemsFor(items, { exerciseId: 'sentadilla-sem2' }).map((n) => n.id)).toEqual(['1', '2'])
+describe('nota fija en todas las semanas', () => {
+  it('encuentra el mismo ejercicio en las otras semanas', () => {
+    expect(siblingTargets(weeks, { exerciseId: 'a1' })).toEqual([{ exerciseId: 'a2' }])
   })
-  it('las del circuito son del día y del grupo', () => {
-    expect(noteItemsFor(items, { dayId: 'dia-a', circuitGroup: 7 }).map((n) => n.id)).toEqual(['4'])
-  })
-  it('sin la migración no hay notas', () => {
-    expect(noteItemsFor(null, { exerciseId: 'x' })).toEqual([])
+  it('encuentra el mismo circuito aunque cambie su número de grupo', () => {
+    expect(siblingTargets(weeks, { dayId: 'w1d1', circuitGroup: 7 })).toEqual([{ dayId: 'w2d1', circuitGroup: 9 }])
   })
 })

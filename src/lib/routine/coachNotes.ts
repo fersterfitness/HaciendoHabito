@@ -145,6 +145,58 @@ export interface CoachNotesState {
   items: CoachNoteItem[] | null
   onItemSaved: (item: CoachNoteItem) => void
   onItemDeleted: (id: string) => void
+  /** Feedback 04/12: el mismo ejercicio (o circuito) en las demás semanas, para la nota «fija en todas». */
+  siblings?: (target: CoachNoteTarget) => CoachNoteTarget[]
+}
+
+type SiblingWeek = {
+  days: { id: string; sort_order: number; exercises: { id: string; exercise_id: string | null; sort_order: number; is_superset?: boolean | null; superset_group: number | null }[] }[]
+}
+
+/**
+ * El mismo ejercicio en las otras semanas: mismo día (por orden) y mismo ejercicio de la biblioteca
+ * (si se repite en el día, el que ocupa el mismo lugar). Para un circuito: el circuito en el mismo lugar del día.
+ */
+export function siblingTargets(weeks: SiblingWeek[], target: CoachNoteTarget): CoachNoteTarget[] {
+  const sorted = (w: SiblingWeek) => [...w.days].sort((a, b) => a.sort_order - b.sort_order)
+  const exs = (d: SiblingWeek['days'][number]) => [...d.exercises].sort((a, b) => a.sort_order - b.sort_order)
+  const circuits = (d: SiblingWeek['days'][number]) => {
+    const ids: number[] = []
+    for (const e of exs(d)) if (e.is_superset && e.superset_group != null && !ids.includes(e.superset_group)) ids.push(e.superset_group)
+    return ids
+  }
+  for (const w of weeks) {
+    const days = sorted(w)
+    for (let di = 0; di < days.length; di++) {
+      const day = days[di]!
+      if ('exerciseId' in target) {
+        const list = exs(day)
+        const ex = list.find((e) => e.id === target.exerciseId)
+        if (!ex) continue
+        const nth = list.filter((e) => e.exercise_id === ex.exercise_id).indexOf(ex)
+        const out: CoachNoteTarget[] = []
+        for (const other of weeks) {
+          if (other === w) continue
+          const od = sorted(other)[di]
+          const match = od ? exs(od).filter((e) => e.exercise_id === ex.exercise_id)[nth] : undefined
+          if (match) out.push({ exerciseId: match.id })
+        }
+        return out
+      }
+      if (day.id !== target.dayId) continue
+      const pos = circuits(day).indexOf(target.circuitGroup)
+      if (pos < 0) return []
+      const out: CoachNoteTarget[] = []
+      for (const other of weeks) {
+        if (other === w) continue
+        const od = sorted(other)[di]
+        const g = od ? circuits(od)[pos] : undefined
+        if (od && g != null) out.push({ dayId: od.id, circuitGroup: g })
+      }
+      return out
+    }
+  }
+  return []
 }
 
 export const CoachNotesContext = createContext<CoachNotesState | null>(null)
