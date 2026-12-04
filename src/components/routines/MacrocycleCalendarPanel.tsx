@@ -59,7 +59,6 @@ import {
   loadMacrocycle,
   loadDayLogSummaries,
   loadPlanBlocks,
-  loadWeekNotes,
   moveRoutine,
   WEEK_NOTES_SQL_HINT,
   type DayLogSummary,
@@ -73,6 +72,8 @@ import {
 import { computeWeekVolume, overloadedMuscles, VOLUME_MUSCLES, type MuscleId } from '@/lib/volume/trainingVolume'
 import { hasLandmarks, LANDMARK_FIELDS, landmarkIssue, type Landmark, type VolumeLandmarks } from '@/lib/volume/landmarks'
 import { MacrocycleMonthView, MacrocycleTimeline, type WeekLoad } from '@/components/routines/MacrocyclePlanViews'
+import { MacrocycleStructureView, NewMacrocycleForm } from '@/components/routines/MacrocycleStructureView'
+import { loadStructure, loadWeekRows, mondayOfYmd, STRUCTURE_SQL_HINT, type MacroWithChildren, type WeekRow } from '@/lib/macrocycle/structure'
 
 /** v2 · «Hombro → Deltoides»: el músculo de la molestia, si se reconoce en lo que escribió el alumno. */
 function painMuscleText(note: string): string {
@@ -464,6 +465,13 @@ export function MacrocycleCalendarPanel({ open, onClose, studentId, studentName,
   const [dayLogs, setDayLogs] = useState<Map<string, DayLogSummary>>(new Map())
   const [weekNotes, setWeekNotes] = useState<Map<string, string>>(new Map())
   const [weekNotesReady, setWeekNotesReady] = useState(true)
+  /** Feedback 04/12: Macrociclo › Mesociclo › Semana. */
+  const [macros, setMacros] = useState<MacroWithChildren[]>([])
+  const [structureReady, setStructureReady] = useState(true)
+  const [macroId, setMacroId] = useState<string | null>(null)
+  const [creatingMacro, setCreatingMacro] = useState(false)
+  const [weekRows, setWeekRows] = useState<Map<string, WeekRow>>(new Map())
+  const [rowsFull, setRowsFull] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [draft, setDraft] = useState<Draft | null>(null)
   const [range, setRangeState] = useState<{ anchor: string; current: string } | null>(null)
@@ -480,7 +488,7 @@ export function MacrocycleCalendarPanel({ open, onClose, studentId, studentName,
 
   const reload = useCallback(async () => {
     try {
-      const [list, volume, planRes, deletedList, painList, trainedDays, dayLogRes, notesRes] = await Promise.all([
+      const [list, volume, planRes, deletedList, painList, trainedDays, dayLogRes, notesRes, structure] = await Promise.all([
         loadMacrocycle(studentId),
         loadVolumeData(studentId),
         loadPlanBlocks(studentId),
@@ -488,11 +496,23 @@ export function MacrocycleCalendarPanel({ open, onClose, studentId, studentName,
         loadPainEvents(studentId).catch(() => [] as PainEvent[]),
         loadTrainingDays(studentId).catch(() => new Map<string, TrainingDayMark>()),
         loadDayLogSummaries(studentId).catch(() => new Map<string, DayLogSummary>()),
-        loadWeekNotes(studentId).catch(() => ({ notes: new Map<string, string>(), ready: false })),
+        loadWeekRows(studentId).catch(() => ({ rows: new Map<string, WeekRow>(), ready: false, full: false })),
+        loadStructure(studentId).catch(() => ({ ready: false, macros: [] as MacroWithChildren[] })),
       ])
       setDayLogs(dayLogRes)
-      setWeekNotes(notesRes.notes)
+      setWeekRows(notesRes.rows)
+      setRowsFull(notesRes.full)
+      setWeekNotes(new Map([...notesRes.rows].filter(([, r]) => r.note?.trim()).map(([k, r]) => [k, r.note!.trim()])))
       setWeekNotesReady(notesRes.ready)
+      setMacros(structure.macros)
+      setStructureReady(structure.ready)
+      setMacroId((prev) => {
+        if (prev && structure.macros.some((m) => m.id === prev)) return prev
+        // El que está en curso; si no, el último.
+        const t = ymd(new Date())
+        const current = [...structure.macros].reverse().find((m) => m.start_date <= t)
+        return (current ?? structure.macros[structure.macros.length - 1])?.id ?? null
+      })
       setRoutines(list)
       setPains(painList)
       setTrained(trainedDays)
@@ -553,6 +573,11 @@ export function MacrocycleCalendarPanel({ open, onClose, studentId, studentName,
   }, [open, reload])
 
   const weeks = useMemo(() => yearWeeks(year), [year])
+  /** Feedback 04/12: la sexta semana de la rutina de Ailu caía en enero y no se veía en 2026. */
+  const timelineWeeks = useMemo(() => {
+    const seen = new Set<string>()
+    return [...yearWeeks(year - 1), ...yearWeeks(year), ...yearWeeks(year + 1)].filter((w) => !seen.has(w.start) && !!seen.add(w.start))
+  }, [year])
   const gridStart = weeks[0]!.start
   const gridEnd = weeks[weeks.length - 1]!.days[6]!
 
@@ -1191,9 +1216,77 @@ export function MacrocycleCalendarPanel({ open, onClose, studentId, studentName,
                 onChange={(v) => setView(v as 'linea' | 'mes' | 'calendario')}
               />
 
-              {view === 'linea' ? (
+              {view === 'linea' && structureReady && (macros.length > 0 || creatingMacro) ? (
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {macros.map((m) => (
+                      <Button
+                        key={m.id}
+                        type="button"
+                        size="sm"
+                        variant={m.id === macroId && !creatingMacro ? 'secondary' : 'ghost'}
+                        onClick={() => {
+                          setCreatingMacro(false)
+                          setMacroId(m.id)
+                        }}
+                      >
+                        <span className="h-2.5 w-2.5 rounded-full" style={{ background: m.color ?? '#a78bfa' }} />
+                        {m.title}
+                      </Button>
+                    ))}
+                    <Button type="button" size="sm" variant="outline" onClick={() => setCreatingMacro(true)}>
+                      <Plus className="h-3.5 w-3.5" /> Nuevo macrociclo
+                    </Button>
+                  </div>
+                  {creatingMacro ? (
+                    <NewMacrocycleForm
+                      studentId={studentId}
+                      defaultStart={mondayOfYmd(today)}
+                      onCancel={macros.length ? () => setCreatingMacro(false) : undefined}
+                      onCreated={(id) => {
+                        setCreatingMacro(false)
+                        setMacroId(id)
+                        void reload()
+                      }}
+                    />
+                  ) : macros.find((m) => m.id === macroId) ? (
+                    <MacrocycleStructureView
+                      key={macroId}
+                      studentId={studentId}
+                      macro={macros.find((m) => m.id === macroId)!}
+                      rows={weekRows}
+                      rowsFull={rowsFull}
+                      plans={plans}
+                      routines={routines}
+                      loads={loads}
+                      dayLogs={dayLogs}
+                      today={today}
+                      onReload={reload}
+                      onDeleted={() => {
+                        setMacroId(null)
+                        void reload()
+                      }}
+                      onOpenRoutine={(id) => navigate(`/routines/${id}`)}
+                    />
+                  ) : null}
+                </div>
+              ) : view === 'linea' ? (
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-surface-border px-3 py-2 text-xs text-ink-secondary">
+                    {structureReady ? (
+                      <>
+                        <span>Armá el macrociclo con sus mesociclos (título, notas, semanas, hitos) arriba de esta línea.</span>
+                        <Button type="button" size="sm" onClick={() => setCreatingMacro(true)}>
+                          <Plus className="h-3.5 w-3.5" /> Crear macrociclo
+                        </Button>
+                      </>
+                    ) : (
+                      <span>{STRUCTURE_SQL_HINT}</span>
+                    )}
+                  </div>
                 <MacrocycleTimeline
-                  weeks={weeks}
+                  weeks={timelineWeeks}
+                  year={year}
                   plans={plans}
                   routines={routines}
                   loads={loads}
@@ -1206,6 +1299,7 @@ export function MacrocycleCalendarPanel({ open, onClose, studentId, studentName,
                   }}
                   onOpenRoutine={(id) => navigate(`/routines/${id}`)}
                 />
+                </div>
               ) : view === 'mes' ? (
                 <MacrocycleMonthView
                   key={year}

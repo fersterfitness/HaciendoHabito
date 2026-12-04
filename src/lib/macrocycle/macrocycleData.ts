@@ -374,6 +374,9 @@ export async function loadWeekNotes(studentId: string): Promise<{ notes: Map<str
 export async function saveWeekNote(studentId: string, weekStart: string, note: string): Promise<string | null> {
   const text = note.trim()
   if (!text) {
+    // La fila puede tener además la etiqueta o el MEV/MAV de la semana (04/12): se vacía solo la nota.
+    const cleared = await supabase.from('macrocycle_week_notes').update({ note: null }).eq('student_id', studentId).eq('week_start', weekStart)
+    if (!cleared.error) return null
     const { error } = await supabase.from('macrocycle_week_notes').delete().eq('student_id', studentId).eq('week_start', weekStart)
     return error?.message ?? null
   }
