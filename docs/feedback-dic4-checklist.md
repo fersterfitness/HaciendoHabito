@@ -13,10 +13,11 @@ Documento: «CORRECIONES EN APP.docx» (3 puntos sobre el calendario del macroci
 
 ## Tanda 2 — Comparar rutinas: todo lo que registró el alumno
 
-- [ ] (4) Al comparar, en la rutina anterior (izquierda) tiene que salir todo lo que registró el alumno: anotaciones, dolores, molestias, kilos. Hoy salen los kilos, la nota y el esfuerzo por ejercicio y el cierre del día, pero solo existen desde el 13/11 (rutinas anteriores: nada). Falta y sí hay datos:
+- [x] (4) Al comparar, en la rutina anterior (izquierda) tiene que salir todo lo que registró el alumno: anotaciones, dolores, molestias, kilos. Hoy salen los kilos, la nota y el esfuerzo por ejercicio y el cierre del día, pero solo existen desde el 13/11 (rutinas anteriores: nada). Falta y sí hay datos:
   - el chequeo de antes de entrenar de cada día (sueño, energía, estrés, molestias, zonas de dolor y su nota, motivo de «no pude entrenar»);
   - un resumen arriba como el de la derecha («Promedio de toda la rutina» y de la semana);
   - para rutinas viejas: los check-ins semanales que respondió entre el inicio y el fin de esa rutina (dolores, molestias, comentarios) y la revisión del mes.
+  - 04/12 hecho: en la rutina de la izquierda salen arriba «Promedio de toda la rutina» y «de la semana» (días terminados, sueño, energía, estrés, molestias, esfuerzo), los dolores y molestias que marcó entre el inicio y el fin de esa rutina (chequeo diario y check-ins semanales viejos), y en cada día su chequeo completo, lo que escribió antes de entrenar y el motivo si no entrenó. Kilos, notas y esfuerzo por ejercicio ya estaban. Sin SQL.
 
 ## Tanda 3 — Línea general: Macrociclo › Mesociclo › Semana (boceto v11)
 

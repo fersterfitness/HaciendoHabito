@@ -8,7 +8,10 @@ import { ROUTINE_STATUSES } from '@/lib/constants'
 import { cn, formatDate } from '@/lib/utils'
 import { exerciseDetails, groupExercises, setsRepsText, type SharedRoutineExercise } from '@/lib/routine/sharedRoutine'
 import { fetchRoutineExerciseLogs, type ExerciseLogsByExercise, type ExerciseSetLog } from '@/lib/routine/exerciseLogs'
-import { fetchRoutineTrainingExtras, type ExerciseFeedback, type TrainingExtras } from '@/lib/routine/studentTrainingLog'
+import { fetchRoutineTrainingExtras, TrainingExtrasContext, type ExerciseFeedback, type TrainingExtras } from '@/lib/routine/studentTrainingLog'
+import { dailySummary } from '@/lib/routine/dailyCheckin'
+import { loadPainEvents, type PainEvent } from '@/lib/checkIn/painEvents'
+import { CheckinAverages } from '@/components/routines/CheckinAverages'
 import { FACTORY_PROFILE, loadVolumeData, type VolumeData } from '@/lib/volume/volumeData'
 import { computeWeekVolume, VOLUME_STATUS_COLOR, type VolumeExerciseInput } from '@/lib/volume/trainingVolume'
 import { compareWeekVolume } from '@/lib/volume/compareVolume'
@@ -20,7 +23,7 @@ export type VolumeWeekInput = {
   days: { id: string; day_name: string; sort_order: number; exercises: VolumeExerciseInput[] }[]
 }
 
-type RoutineOption = { id: string; name: string; status: string; start_date: string | null }
+type RoutineOption = { id: string; name: string; status: string; start_date: string | null; end_date: string | null }
 
 type CompareDay = {
   id: string
@@ -78,13 +81,29 @@ export function RoutineComparePane({
   const [logs, setLogs] = useState<ExerciseLogsByExercise>(new Map())
   const [extras, setExtras] = useState<TrainingExtras | null>(null)
   const [logsLoaded, setLogsLoaded] = useState(false)
+  /** Feedback 04/12: dolores y molestias que marcó en esas fechas (también los check-ins semanales viejos). */
+  const [pains, setPains] = useState<PainEvent[] | null>(null)
+
+  useEffect(() => {
+    let alive = true
+    void loadPainEvents(studentId)
+      .then((p) => {
+        if (alive) setPains(p)
+      })
+      .catch(() => {
+        if (alive) setPains([])
+      })
+    return () => {
+      alive = false
+    }
+  }, [studentId])
 
   useEffect(() => {
     let alive = true
     void (async () => {
       const { data, error: err } = await supabase
         .from('routines')
-        .select('id, name, status, start_date')
+        .select('id, name, status, start_date, end_date')
         .eq('student_id', studentId)
         .neq('id', currentRoutineId)
         .order('start_date', { ascending: false })
@@ -151,6 +170,12 @@ export function RoutineComparePane({
 
   const block = blocks?.[week] ?? null
   const current = useMemo(() => options?.find((o) => o.id === selected) ?? null, [options, selected])
+  const rangePains = useMemo(() => {
+    if (!pains || !current?.start_date) return []
+    const lastEnd = blocks?.map((b) => b.end_date).filter((d): d is string => !!d).sort().pop()
+    const end = [current.end_date, lastEnd].filter((d): d is string => !!d).sort().pop() ?? current.start_date
+    return pains.filter((p) => p.date >= current.start_date! && p.date <= end)
+  }, [pains, current, blocks])
 
   return (
     <aside aria-label="Rutina para comparar" className={cn('flex min-h-0 flex-col bg-surface-card', className)}>
@@ -228,6 +253,25 @@ export function RoutineComparePane({
                 El alumno no anotó nada en esta rutina desde su link (kilos, series ni días cerrados). Lo que marca en el link se guarda desde el 13/11/2026: las rutinas anteriores no tienen registro.
               </p>
             ) : null}
+            {extras ? (
+              <TrainingExtrasContext.Provider value={extras}>
+                <CheckinAverages dayIds={(blocks ?? []).flatMap((b) => b.days.map((d) => d.id))} label="Promedio de toda la rutina" className="bg-surface-elevated" />
+                <CheckinAverages dayIds={block.days.map((d) => d.id)} label="Promedio de la semana" className="mt-1.5 bg-surface-elevated" />
+              </TrainingExtrasContext.Provider>
+            ) : null}
+            {rangePains.length ? (
+              <div className="rounded-lg border border-status-expired/30 bg-status-expired/5 px-3 py-2 text-2xs text-ink-secondary">
+                <p className="font-semibold text-status-expired">Dolores y molestias que marcó en esas fechas</p>
+                <ul className="mt-1 space-y-0.5">
+                  {rangePains.map((p, i) => (
+                    <li key={i}>
+                      <span className="tabular-nums text-ink-primary">{formatDate(p.date)}</span>
+                      {p.approximate ? ' (check-in)' : ''} · {p.note || (p.muscles?.length ? p.muscles.join(', ') : 'sin aclaración')}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
             {block.days.length === 0 ? <p className="text-body-sm text-ink-muted">Semana sin días.</p> : null}
             {block.days.map((day) => (
               <section key={day.id} className="rounded-xl border border-surface-border">
@@ -244,6 +288,23 @@ export function RoutineComparePane({
                     </span>
                   ) : null}
                 </header>
+                {(() => {
+                  const log = extras?.days[day.id]
+                  if (!log) return null
+                  const summary = dailySummary(log, { full: true })
+                  const lines = [
+                    summary ? `Chequeo: ${summary}` : null,
+                    log.checkin_note?.trim() ? `Antes de entrenar: «${log.checkin_note.trim()}»` : null,
+                    log.status === 'missed' && log.missed_reason?.trim() ? `No pudo entrenar: «${log.missed_reason.trim()}»` : null,
+                  ].filter(Boolean)
+                  return lines.length ? (
+                    <div className="border-b border-surface-border bg-surface-elevated/50 px-3 py-1.5 text-2xs text-ink-secondary">
+                      {lines.map((l, i) => (
+                        <p key={i}>{l}</p>
+                      ))}
+                    </div>
+                  ) : null
+                })()}
                 {day.exercises.length === 0 ? (
                   <p className="px-3 py-2 text-2xs text-ink-muted">Sin ejercicios.</p>
                 ) : (
