@@ -20,7 +20,8 @@ import { Button } from '@/components/ui/Button'
 import { confirmDialog, promptDialog } from '@/components/ui/dialogs'
 import { ActionMenuV2, type ActionMenuItem } from '@/components/v2/ActionMenuV2'
 import { controlSmClassName } from '@/lib/formControlClasses'
-import { blockTypeLabel, shiftYmd, weekStartDates } from '@/lib/macrocycle/macrocycle'
+import { blockColor, blockTypeLabel, shiftYmd, weekStartDates } from '@/lib/macrocycle/macrocycle'
+import type { PainEvent } from '@/lib/checkIn/painEvents'
 import { moveRoutine, type DayLogSummary, type MacroRoutine, type PlanBlock } from '@/lib/macrocycle/macrocycleData'
 import {
   deleteMacro,
@@ -81,7 +82,18 @@ type Props = {
   onReload: () => Promise<void>
   onDeleted: () => void
   onOpenRoutine: (id: string) => void
+  /**
+   * Feedback 08/12: un solo calendario. Semanas que se muestran antes y después del macrociclo (rutinas
+   * viejas o que siguen), sin mesociclo, para ver todo el camino del alumno en la misma línea.
+   */
+  before?: number
+  after?: number
+  /** Molestias que marcó el alumno (chequeo diario y check-ins), por día. */
+  pains?: PainEvent[]
 }
+
+/** Una columna de la línea: semana del macrociclo (con su mesociclo) o de antes/después (sin). */
+type Col = { start: string; index: number | null; meso: Mesocycle | null }
 
 /** Texto que se edita con doble clic (Enter guarda, Esc cancela). */
 function InlineText({
@@ -169,7 +181,23 @@ function planBlockOf(plans: PlanBlock[], monday: string): PlanBlock | null {
 }
 
 /** Feedback 04/12 (boceto v11): Línea general con Macrociclo › Mesociclo › Semana, todo editable. */
-export function MacrocycleStructureView({ studentId, macro, rows, rowsFull, plans, routines, loads, dayLogs, today, onReload, onDeleted, onOpenRoutine }: Props) {
+export function MacrocycleStructureView({
+  studentId,
+  macro,
+  rows,
+  rowsFull,
+  plans,
+  routines,
+  loads,
+  dayLogs,
+  today,
+  onReload,
+  onDeleted,
+  onOpenRoutine,
+  before = 0,
+  after = 0,
+  pains = [],
+}: Props) {
   const [muscle, setMuscle] = useState<MuscleFilter>('')
   const [busy, setBusy] = useState(false)
   const [undo, setUndo] = useState<Snapshot[]>([])
@@ -187,7 +215,43 @@ export function MacrocycleStructureView({ studentId, macro, rows, rowsFull, plan
   const weeks = useMemo(() => macroWeeks(macro, mesos), [macro, mesos])
   const sched = useMemo(() => schedule(macro, mesos), [macro, mesos])
   const n = weeks.length
-  const width = LABEL + Math.max(1, n) * COL
+  /** Columnas: las semanas de antes, las del macrociclo y las de después. */
+  const cols = useMemo<Col[]>(() => {
+    const first = mondayOfYmd(macro.start_date)
+    const pre = Array.from({ length: before }, (_, k) => ({ start: shiftYmd(first, (k - before) * 7)!, index: null, meso: null }))
+    const lastStart = weeks.length ? weeks[weeks.length - 1]!.start : shiftYmd(first, -7)!
+    const post = Array.from({ length: after }, (_, k) => ({ start: shiftYmd(lastStart, (k + 1) * 7)!, index: null, meso: null }))
+    return [...pre, ...weeks.map((w) => ({ start: w.start, index: w.index, meso: w.meso })), ...post]
+  }, [macro.start_date, weeks, before, after])
+  const N = cols.length
+  /** Desplazamiento (px) donde empieza el macrociclo. */
+  const X0 = before * COL
+  const width = LABEL + Math.max(1, N) * COL
+  const colColor = (c: Col) =>
+    c.meso
+      ? (c.meso.color ?? MESO_COLORS[mesos.indexOf(c.meso) % MESO_COLORS.length]!)
+      : (() => {
+          const b = planBlockOf(plans, c.start)
+          return b ? blockColor(b.block_type, b.color) : '#94a3b8'
+        })()
+  // Al abrir (o cambiar el rango) se posiciona en la semana de hoy, con un par de semanas de contexto.
+  const scroller = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = scroller.current
+    if (!el) return
+    const i = cols.findIndex((c) => today >= c.start && today <= shiftYmd(c.start, 6)!)
+    const at = i >= 0 ? i : before
+    el.scrollLeft = Math.max(0, LABEL + (at - 3) * COL)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [before, after])
+  const painsByWeek = useMemo(() => {
+    const map = new Map<string, PainEvent[]>()
+    for (const p of pains) {
+      const m = mondayOfYmd(p.date)
+      map.set(m, [...(map.get(m) ?? []), p])
+    }
+    return map
+  }, [pains])
 
   // Semana del calendario → días de la rutina que caen en ella (para marcar la semana completa).
   const weekDays = useMemo(() => {
@@ -443,14 +507,14 @@ export function MacrocycleStructureView({ studentId, macro, rows, rowsFull, plan
     if (!muscle || muscle === 'pierna') return null
     return rows.get(monday)?.volume_landmarks?.[muscle] ?? planBlockOf(plans, monday)?.volume_landmarks?.[muscle] ?? null
   }
-  const vols = weeks.map((w) => {
+  const vols = cols.map((w) => {
     const auto = setsOf(w.start)
     const target = rows.get(w.start)?.target_sets ?? null
     return auto != null && auto > 0 ? { v: auto, planned: false } : target != null && !muscle ? { v: target, planned: true } : null
   })
   const maxV = Math.max(1, ...vols.map((x) => x?.v ?? 0))
   const avg = vols.filter(Boolean).length ? vols.reduce((a, x) => a + (x?.v ?? 0), 0) / vols.filter(Boolean).length : null
-  const rpes = weeks.map((w) => loads.get(w.start)?.rpe ?? rows.get(w.start)?.target_rpe ?? null)
+  const rpes = cols.map((w) => loads.get(w.start)?.rpe ?? rows.get(w.start)?.target_rpe ?? null)
 
   async function saveRow(monday: string, patch: Partial<WeekRow>) {
     const base = rows.get(monday) ?? { week_start: monday, label: null, note: null, volume_landmarks: null, target_sets: null, target_rpe: null }
@@ -465,7 +529,8 @@ export function MacrocycleStructureView({ studentId, macro, rows, rowsFull, plan
       {sub ? <div className="text-3xs text-ink-muted">{sub}</div> : null}
     </div>
   )
-  const segStyle = (first: number, count: number) => ({ left: first * COL + 2, width: count * COL - 4 })
+  /** Posición de algo que empieza en la semana `first` del macrociclo. */
+  const segStyle = (first: number, count: number) => ({ left: X0 + first * COL + 2, width: count * COL - 4 })
   const singles = macro.milestones.filter((m) => m.kind === 'single' && m.date)
   const nextSingle = [...singles].filter((m) => m.date! >= today).sort((a, b) => a.date!.localeCompare(b.date!))[0]
   const goal = nextSingle?.date ?? (macro.end_date && macro.end_date >= today ? macro.end_date : null)
@@ -514,14 +579,14 @@ export function MacrocycleStructureView({ studentId, macro, rows, rowsFull, plan
         <p className="text-3xs text-ink-muted">Para guardar etiquetas, MEV/MAV y objetivos por semana falta la migración 20261204120000_macrocycle_structure.sql.</p>
       ) : null}
 
-      <div className="overflow-x-auto rounded-2xl border border-surface-border/90 bg-surface-card p-4 shadow-card">
+      <div ref={scroller} className="overflow-x-auto rounded-2xl border border-surface-border/90 bg-surface-card p-4 shadow-card">
         <div style={{ width: width + COL }} className={cn('space-y-2.5', busy && 'pointer-events-none opacity-70')}>
           {/* 1 · Macrociclo */}
           <div className="flex items-stretch">
             {rowLabel('Macrociclo', 'título y notas')}
             <div
               className="relative shrink-0 rounded-xl border border-surface-border bg-surface-elevated/40 px-3 py-2"
-              style={{ width: Math.max(1, n) * COL - 4, marginLeft: 2, borderTop: `3px solid ${macro.color ?? '#a78bfa'}` }}
+              style={{ width: Math.max(1, n) * COL - 4, marginLeft: X0 + 2, borderTop: `3px solid ${macro.color ?? '#a78bfa'}` }}
             >
               <div className="flex flex-wrap items-center gap-2">
                 <InlineText
@@ -613,7 +678,7 @@ export function MacrocycleStructureView({ studentId, macro, rows, rowsFull, plan
           {!macro.hidden ? (
             <div className="flex items-start">
               {rowLabel('Notas macro')}
-              <div className="shrink-0 rounded-xl border border-surface-border px-3 py-2 text-xs text-ink-secondary" style={{ width: Math.max(1, n) * COL - 4, marginLeft: 2 }}>
+              <div className="shrink-0 rounded-xl border border-surface-border px-3 py-2 text-xs text-ink-secondary" style={{ width: Math.max(1, n) * COL - 4, marginLeft: X0 + 2 }}>
                 <InlineText
                   single
                   multiline
@@ -629,7 +694,7 @@ export function MacrocycleStructureView({ studentId, macro, rows, rowsFull, plan
           {/* 2 · Mesociclos */}
           <div className="flex items-center">
             {rowLabel('Mesociclo', 'arrastrá el borde para estirar')}
-            <div className="relative h-14 shrink-0" style={{ width: (n + 1) * COL }}>
+            <div className="relative h-14 shrink-0" style={{ width: (N + 1) * COL }}>
               {sched.map((s) => {
                 const color = s.meso.color ?? MESO_COLORS[s.index % MESO_COLORS.length]!
                 const live = drag?.id === s.meso.id ? Math.max(1, s.meso.weeks + drag.delta) : s.meso.weeks
@@ -689,7 +754,7 @@ export function MacrocycleStructureView({ studentId, macro, rows, rowsFull, plan
                   </div>
                 )
               })}
-              <div className="absolute top-0" style={{ left: n * COL + 2, width: COL - 4 }}>
+              <div className="absolute top-0" style={{ left: X0 + n * COL + 2, width: COL - 4 }}>
                 <ActionMenuV2
                   label="Agregar mesociclo"
                   items={[
@@ -735,7 +800,7 @@ export function MacrocycleStructureView({ studentId, macro, rows, rowsFull, plan
           {!macro.hidden ? (
             <div className="flex items-stretch">
               {rowLabel('Notas meso')}
-              <div className="relative min-h-12 shrink-0" style={{ width: n * COL }}>
+              <div className="relative min-h-12 shrink-0" style={{ width: N * COL }}>
                 {sched.map((s) => (
                   <div
                     key={s.meso.id}
@@ -758,20 +823,20 @@ export function MacrocycleStructureView({ studentId, macro, rows, rowsFull, plan
 
           {/* Semana */}
           <div className="flex items-start">
-            {rowLabel('Semana', 'fecha planificada')}
-            {weeks.map((w) => {
+            {rowLabel('Semana', before || after ? 'del macrociclo · fecha' : 'fecha planificada')}
+            {cols.map((w) => {
               const now = today >= w.start && today <= shiftYmd(w.start, 6)!
               const days = weekDays.get(w.start) ?? []
               const done = days.length > 0 && days.every((id) => dayLogs.get(id)?.status === 'done')
               const marks = macro.milestones.filter(
                 (m) =>
                   ((m.kind === 'single' || m.kind === 'optional') && m.date && m.date >= w.start && m.date <= shiftYmd(w.start, 6)!) ||
-                  m.kind === 'recurring_weekly',
+                  (m.kind === 'recurring_weekly' && w.meso),
               )
               return (
                 <div key={w.start} style={{ width: COL }} className="shrink-0 text-center">
                   <p className={cn('text-xs font-bold tabular-nums', now ? 'text-brand-primary' : 'text-ink-primary')}>
-                    {w.index + 1}
+                    {w.index != null ? w.index + 1 : <span className="font-normal text-ink-muted">·</span>}
                     {done ? <Check className="ml-0.5 inline h-3 w-3 text-status-ok" aria-label="completada" /> : null}
                   </p>
                   <p className={cn('text-3xs', now ? 'font-semibold text-brand-primary' : 'text-ink-muted')}>{now ? `hoy · ${dayMonth(w.start)}` : dayMonth(w.start)}</p>
@@ -789,13 +854,16 @@ export function MacrocycleStructureView({ studentId, macro, rows, rowsFull, plan
           {/* Etapa (micro) */}
           <div className="flex items-center">
             {rowLabel('Etapa', 'etiqueta libre, color del meso')}
-            {weeks.map((w) => {
-              const color = w.meso.color ?? MESO_COLORS[mesos.indexOf(w.meso) % MESO_COLORS.length]!
+            {cols.map((w) => {
+              const color = colColor(w)
               const own = rows.get(w.start)?.label ?? ''
               const fallback = blockTypeLabel(planBlockOf(plans, w.start)?.block_type)?.toLowerCase() ?? ''
               return (
                 <div key={w.start} style={{ width: COL }} className="shrink-0 px-0.5">
-                  <div className="flex h-8 items-center justify-center rounded-lg px-1 text-center text-2xs font-bold text-white" style={{ background: color, opacity: own ? 1 : 0.75 }}>
+                  <div
+                    className="flex h-8 items-center justify-center rounded-lg px-1 text-center text-2xs font-bold text-white"
+                    style={{ background: color, opacity: own ? 1 : w.meso ? 0.75 : fallback ? 0.6 : 0.2 }}
+                  >
                     <InlineText
                       value={own || fallback}
                       placeholder="+"
@@ -811,9 +879,9 @@ export function MacrocycleStructureView({ studentId, macro, rows, rowsFull, plan
           {/* Volumen */}
           <div className="flex items-end">
             {rowLabel('Volumen', muscleLabel ? `series de ${muscleLabel} / semana` : 'series / semana · tocá una vacía para fijar un objetivo')}
-            {weeks.map((w, i) => {
+            {cols.map((w, i) => {
               const v = vols[i]
-              const color = w.meso.color ?? MESO_COLORS[mesos.indexOf(w.meso) % MESO_COLORS.length]!
+              const color = colColor(w)
               const h = v ? Math.max(6, (v.v / maxV) * 84) : 0
               return (
                 <div key={w.start} style={{ width: COL, height: 112 }} className="flex shrink-0 flex-col items-center justify-end gap-1 px-2">
@@ -893,8 +961,8 @@ export function MacrocycleStructureView({ studentId, macro, rows, rowsFull, plan
               }
               if (cur.length) runs.push(cur)
               return (
-                <div className="relative shrink-0" style={{ width: n * COL, height: H }}>
-                  <svg className="absolute inset-0" width={n * COL} height={H} aria-hidden>
+                <div className="relative shrink-0" style={{ width: N * COL, height: H }}>
+                  <svg className="absolute inset-0" width={N * COL} height={H} aria-hidden>
                     {runs.map((run, k) =>
                       run.length > 1 ? (
                         <g key={k}>
@@ -926,7 +994,7 @@ export function MacrocycleStructureView({ studentId, macro, rows, rowsFull, plan
           {/* MEV / MAV */}
           <div className="flex items-center">
             {rowLabel('MEV / MAV', muscleLabel && muscle !== 'pierna' ? `de ${muscleLabel} · tocá para cargar` : 'elegí un músculo arriba')}
-            {weeks.map((w) => {
+            {cols.map((w) => {
               const l = landmarkOf(w.start)
               const can = !!muscle && muscle !== 'pierna'
               return (
@@ -959,8 +1027,8 @@ export function MacrocycleStructureView({ studentId, macro, rows, rowsFull, plan
               value={landmarkOf(editingLandmark)}
               onClose={() => setLandmarkWeek(null)}
               onSave={async (l, wholeMeso) => {
-                const w = weeks.find((x) => x.start === editingLandmark)
-                const targets = wholeMeso && w ? weeks.filter((x) => x.meso.id === w.meso.id).map((x) => x.start) : [editingLandmark]
+                const w = cols.find((x) => x.start === editingLandmark)
+                const targets = wholeMeso && w?.meso ? cols.filter((x) => x.meso?.id === w.meso!.id).map((x) => x.start) : [editingLandmark]
                 for (const t of targets) {
                   const cur: VolumeLandmarks = { ...(rows.get(t)?.volume_landmarks ?? {}) }
                   if (l) cur[muscle as MuscleId] = l
@@ -981,7 +1049,7 @@ export function MacrocycleStructureView({ studentId, macro, rows, rowsFull, plan
           {/* 3 · Anotaciones por semana */}
           <div className="flex items-stretch">
             {rowLabel('Anotac. semana', 'dolor, RPE, sueño, viaje…')}
-            {weeks.map((w) => {
+            {cols.map((w) => {
               const note = rows.get(w.start)?.note ?? ''
               return (
                 <div key={w.start} style={{ width: COL }} className="shrink-0 px-0.5">
@@ -998,13 +1066,62 @@ export function MacrocycleStructureView({ studentId, macro, rows, rowsFull, plan
             })}
           </div>
 
+          {/* Feedback 08/12: lo que hizo el alumno, en el calendario principal (antes estaba en la pestaña «Calendario»). */}
+          <div className="flex items-center">
+            {rowLabel('Entrenó', 'días terminados de la semana')}
+            {cols.map((w) => {
+              const days = weekDays.get(w.start) ?? []
+              const done = days.filter((id) => dayLogs.get(id)?.status === 'done').length
+              const missed = days.filter((id) => dayLogs.get(id)?.status === 'missed').length
+              return (
+                <div key={w.start} style={{ width: COL }} className="shrink-0 px-0.5 text-center">
+                  {days.length ? (
+                    <span
+                      className={cn(
+                        'inline-block rounded-full px-2 py-0.5 text-3xs font-semibold tabular-nums',
+                        done === days.length ? 'bg-status-ok/15 text-status-ok' : done ? 'bg-surface-elevated text-ink-primary' : 'text-ink-muted',
+                      )}
+                      title={`${done} de ${days.length} días terminados${missed ? ` · ${missed} sin poder entrenar` : ''}`}
+                    >
+                      {done}/{days.length}
+                      {missed ? ` · ${missed}✕` : ''}
+                    </span>
+                  ) : (
+                    <span className="text-3xs text-ink-muted">—</span>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+
+          <div className="flex items-stretch">
+            {rowLabel('Molestias', 'lo que marcó el alumno')}
+            {cols.map((w) => {
+              const list = painsByWeek.get(w.start) ?? []
+              return (
+                <div key={w.start} style={{ width: COL }} className="shrink-0 px-0.5">
+                  {list.length ? (
+                    <div
+                      className="h-12 overflow-hidden rounded-lg bg-status-expired/10 px-1.5 py-1 text-3xs leading-snug text-status-expired"
+                      title={list.map((p) => `${dayMonth(p.date)}${p.approximate ? ' (día del check-in)' : ''}: ${p.note || 'sin aclaración'}`).join(' · ')}
+                    >
+                      <span className="line-clamp-3">{list.map((p) => p.note || 'molestia').join(' · ')}</span>
+                    </div>
+                  ) : (
+                    <div className="h-12" />
+                  )}
+                </div>
+              )
+            })}
+          </div>
+
           {/* Rutinas */}
           <div className="flex items-center">
             {rowLabel('Rutinas', 'ya armadas')}
-            <div className="relative h-9 shrink-0" style={{ width: n * COL }}>
+            <div className="relative h-9 shrink-0" style={{ width: N * COL }}>
               {(() => {
                 const segs: { from: number; to: number; r: MacroRoutine }[] = []
-                weeks.forEach((w, i) => {
+                cols.forEach((w, i) => {
                   const sunday = shiftYmd(w.start, 6)!
                   const r = routines.find((x) => x.status !== 'cancelada' && x.start_date && x.end_date && x.start_date <= sunday && x.end_date >= w.start)
                   if (!r) return
@@ -1019,7 +1136,7 @@ export function MacrocycleStructureView({ studentId, macro, rows, rowsFull, plan
                     variant="soft"
                     size="sm"
                     onClick={() => onOpenRoutine(s.r.id)}
-                    style={segStyle(s.from, s.to - s.from + 1)}
+                    style={{ left: s.from * COL + 2, width: (s.to - s.from + 1) * COL - 4 }}
                     className={cn(
                       'absolute top-0 h-9 truncate text-2xs [&>span]:min-w-0',
                       s.r.status === 'borrador' && 'hh-pastel border border-dashed bg-pastel-butter text-pastel-butter-ink',

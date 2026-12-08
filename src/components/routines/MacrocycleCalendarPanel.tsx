@@ -435,6 +435,23 @@ function PlanEditor({
 // ─── Panel ──────────────────────────────────────────────────────────────────
 
 /**
+ * Feedback 08/12 («Todo el camino»): cuántas semanas mostrar antes y después del macrociclo para que entren
+ * todas las rutinas del alumno (las que hizo antes y las que siguen). Tope de 3 años para atrás.
+ */
+function extraWeeks(macro: MacroWithChildren, routines: MacroRoutine[]): { before: number; after: number } {
+  const start = mondayOfYmd(macro.start_date)
+  const total = macro.mesos.reduce((n, m) => n + m.weeks, 0)
+  const end = addDays(parseISO(start), total * 7 - 1)
+  const live = routines.filter((r) => r.status !== 'cancelada' && r.start_date)
+  const weeksBetween = (a: Date, b: Date) => Math.ceil((b.getTime() - a.getTime()) / (7 * 86400000))
+  const first = live.map((r) => mondayOfYmd(r.start_date)).sort()[0]
+  const last = live.map((r) => r.end_date ?? r.start_date).sort().reverse()[0]
+  const before = first && first < start ? Math.min(156, weeksBetween(parseISO(first), parseISO(start))) : 0
+  const after = last && parseISO(last) > end ? Math.min(104, weeksBetween(end, parseISO(last))) : 0
+  return { before, after }
+}
+
+/**
  * Calendario anual del macrociclo (solo entrenador). Arriba, los bloques que marca el entrenador
  * (días o semanas con tipo, título y notas); abajo, las rutinas del alumno. Nada se borra solo:
  * las rutinas eliminadas quedan como historial.
@@ -462,6 +479,12 @@ export function MacrocycleCalendarPanel({ open, onClose, studentId, studentName,
   const [loads, setLoads] = useState<Map<string, WeekLoad>>(new Map())
   /** Feedback nov27 (bocetos): línea general y mes a mes, además del calendario. */
   const [view, setView] = useState<'linea' | 'mes' | 'calendario'>('linea')
+  /**
+   * Feedback 08/12: un solo calendario principal. «Todo el camino» suma a la línea del macrociclo las
+   * semanas de las rutinas de antes y de después; «Este macrociclo» muestra solo sus semanas.
+   * La pestaña «Calendario» pasa a ser la vista amplia (año) de la Línea general.
+   */
+  const [lineRange, setLineRange] = useState<'todo' | 'macro'>('todo')
   const [dayLogs, setDayLogs] = useState<Map<string, DayLogSummary>>(new Map())
   const [weekNotes, setWeekNotes] = useState<Map<string, string>>(new Map())
   const [weekNotesReady, setWeekNotesReady] = useState(true)
@@ -1206,15 +1229,38 @@ export function MacrocycleCalendarPanel({ open, onClose, studentId, studentName,
 
               {phasesOpen ? <PhaseTypesEditor phases={phaseTypes} onClose={() => setPhasesOpen(false)} /> : null}
 
-              <SegmentedControl
-                items={[
-                  { id: 'linea', label: 'Línea general' },
-                  { id: 'mes', label: 'Mes a mes' },
-                  { id: 'calendario', label: 'Calendario' },
-                ]}
-                value={view}
-                onChange={(v) => setView(v as 'linea' | 'mes' | 'calendario')}
-              />
+              <div className="flex flex-wrap items-center gap-2">
+                <SegmentedControl
+                  items={[
+                    { id: 'linea', label: 'Línea general' },
+                    { id: 'mes', label: 'Mes a mes' },
+                  ]}
+                  value={view === 'calendario' ? 'linea' : view}
+                  onChange={(v) => setView(v as 'linea' | 'mes')}
+                />
+                {view !== 'mes' ? (
+                  <div className="ml-auto flex flex-wrap items-center gap-1.5">
+                    {view === 'linea' && macros.length > 0 && !creatingMacro ? (
+                      <>
+                        <span className="text-2xs text-ink-muted">Ver:</span>
+                        <Button type="button" size="sm" variant={lineRange === 'todo' ? 'secondary' : 'ghost'} onClick={() => setLineRange('todo')}>
+                          Todo el camino
+                        </Button>
+                        <Button type="button" size="sm" variant={lineRange === 'macro' ? 'secondary' : 'ghost'} onClick={() => setLineRange('macro')}>
+                          Este macrociclo
+                        </Button>
+                        <span className="mx-1 h-4 w-px bg-surface-border" aria-hidden />
+                      </>
+                    ) : null}
+                    <Button type="button" size="sm" variant={view === 'linea' ? 'secondary' : 'ghost'} onClick={() => setView('linea')}>
+                      Normal
+                    </Button>
+                    <Button type="button" size="sm" variant={view === 'calendario' ? 'secondary' : 'ghost'} onClick={() => setView('calendario')}>
+                      Amplia (año)
+                    </Button>
+                  </div>
+                ) : null}
+              </div>
 
               {view === 'linea' && structureReady && (macros.length > 0 || creatingMacro) ? (
                 <div className="space-y-3">
@@ -1254,6 +1300,8 @@ export function MacrocycleCalendarPanel({ open, onClose, studentId, studentName,
                       key={macroId}
                       studentId={studentId}
                       macro={macros.find((m) => m.id === macroId)!}
+                      {...(lineRange === 'todo' ? extraWeeks(macros.find((m) => m.id === macroId)!, routines) : {})}
+                      pains={pains}
                       rows={weekRows}
                       rowsFull={rowsFull}
                       plans={plans}
