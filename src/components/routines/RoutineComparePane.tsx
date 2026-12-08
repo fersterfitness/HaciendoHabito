@@ -11,6 +11,9 @@ import { fetchRoutineExerciseLogs, type ExerciseLogsByExercise, type ExerciseSet
 import { fetchRoutineTrainingExtras, TrainingExtrasContext, type ExerciseFeedback, type TrainingExtras } from '@/lib/routine/studentTrainingLog'
 import { dailySummary } from '@/lib/routine/dailyCheckin'
 import { loadPainEvents, type PainEvent } from '@/lib/checkIn/painEvents'
+import { loadCheckInPoints } from '@/lib/checkIn/loadPoints'
+import { formatStoredAnswer } from '@/lib/checkIn/questions'
+import type { CheckInResponsePoint } from '@/lib/checkIn/habitCharts'
 import { CheckinAverages } from '@/components/routines/CheckinAverages'
 import { FACTORY_PROFILE, loadVolumeData, type VolumeData } from '@/lib/volume/volumeData'
 import { computeWeekVolume, VOLUME_STATUS_COLOR, type VolumeExerciseInput } from '@/lib/volume/trainingVolume'
@@ -83,6 +86,39 @@ export function RoutineComparePane({
   const [logsLoaded, setLogsLoaded] = useState(false)
   /** Feedback 04/12: dolores y molestias que marcó en esas fechas (también los check-ins semanales viejos). */
   const [pains, setPains] = useState<PainEvent[] | null>(null)
+  /** Feedback 08/12: todo lo que respondió en los check-ins de esas fechas y la revisión del mes de esa rutina. */
+  const [checkins, setCheckins] = useState<CheckInResponsePoint[]>([])
+  const [review, setReview] = useState<{ review: string; rating: number | null; created_at: string } | null>(null)
+
+  useEffect(() => {
+    let alive = true
+    void loadCheckInPoints(studentId)
+      .then((p) => {
+        if (alive) setCheckins(p)
+      })
+      .catch(() => undefined)
+    return () => {
+      alive = false
+    }
+  }, [studentId])
+
+  useEffect(() => {
+    if (!selected) return
+    let alive = true
+    setReview(null)
+    void supabase
+      .from('routine_month_reviews')
+      .select('review, rating, created_at')
+      .eq('routine_id', selected)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .then(({ data }) => {
+        if (alive) setReview(((data ?? [])[0] as { review: string; rating: number | null; created_at: string } | undefined) ?? null)
+      })
+    return () => {
+      alive = false
+    }
+  }, [selected])
 
   useEffect(() => {
     let alive = true
@@ -176,6 +212,14 @@ export function RoutineComparePane({
     const end = [current.end_date, lastEnd].filter((d): d is string => !!d).sort().pop() ?? current.start_date
     return pains.filter((p) => p.date >= current.start_date! && p.date <= end)
   }, [pains, current, blocks])
+  /** Check-ins respondidos mientras hacía esa rutina (hasta una semana después del final). */
+  const rangeCheckins = useMemo(() => {
+    if (!current?.start_date) return []
+    const lastEnd = blocks?.map((b) => b.end_date).filter((d): d is string => !!d).sort().pop()
+    const end = [current.end_date, lastEnd].filter((d): d is string => !!d).sort().pop() ?? current.start_date
+    const until = new Date(Date.parse(end + 'T12:00:00') + 7 * 86400000).toISOString().slice(0, 10)
+    return checkins.filter((c) => c.submittedAt.slice(0, 10) >= current.start_date! && c.submittedAt.slice(0, 10) <= until)
+  }, [checkins, current, blocks])
 
   return (
     <aside aria-label="Rutina para comparar" className={cn('flex min-h-0 flex-col bg-surface-card', className)}>
@@ -250,7 +294,7 @@ export function RoutineComparePane({
             {logsLoaded && extras && logs.size === 0 && Object.keys(extras.days).length === 0 && Object.keys(extras.exercises).length === 0 ? (
               // Lo que marca el alumno en el link se guarda desde mediados de noviembre de 2026: las rutinas anteriores no tienen registro.
               <p className="rounded-lg bg-surface-elevated px-3 py-2 text-2xs text-ink-secondary">
-                El alumno no anotó nada en esta rutina desde su link (kilos, series ni días cerrados). Lo que marca en el link se guarda desde el 13/11/2026: las rutinas anteriores no tienen registro.
+                En esta rutina no hay kilos, series ni días anotados desde el link: eso se guarda desde el 13/11/2026. Abajo va lo que respondió en los check-ins de esas fechas.
               </p>
             ) : null}
             {extras ? (
@@ -271,6 +315,39 @@ export function RoutineComparePane({
                   ))}
                 </ul>
               </div>
+            ) : null}
+            {review ? (
+              <div className="rounded-lg bg-surface-elevated px-3 py-2 text-2xs text-ink-secondary">
+                <p className="font-semibold text-ink-primary">
+                  Revisión del mes{review.rating != null ? ` · ${review.rating}/10` : ''}
+                  <span className="ml-1 font-normal text-ink-muted">{formatDate(review.created_at)}</span>
+                </p>
+                <p className="mt-0.5 whitespace-pre-line">{review.review}</p>
+              </div>
+            ) : null}
+            {rangeCheckins.length ? (
+              <details className="rounded-lg bg-surface-elevated px-3 py-2 text-2xs text-ink-secondary" open={logsLoaded && logs.size === 0}>
+                <summary className="cursor-pointer font-semibold text-ink-primary">
+                  Check-ins de esas fechas ({rangeCheckins.length})
+                </summary>
+                <div className="mt-1.5 space-y-2">
+                  {rangeCheckins.map((c) => (
+                    <div key={c.submittedAt}>
+                      <p className="font-semibold tabular-nums text-ink-primary">{formatDate(c.submittedAt)}</p>
+                      <ul className="space-y-0.5">
+                        {c.questions
+                          .map((q) => ({ q, text: formatStoredAnswer(q, c.responses[q.id]) }))
+                          .filter((x) => x.text && x.text !== '—')
+                          .map((x) => (
+                            <li key={x.q.id}>
+                              <span className="text-ink-muted">{x.q.label}:</span> {x.text}
+                            </li>
+                          ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              </details>
             ) : null}
             {block.days.length === 0 ? <p className="text-body-sm text-ink-muted">Semana sin días.</p> : null}
             {block.days.map((day) => (
