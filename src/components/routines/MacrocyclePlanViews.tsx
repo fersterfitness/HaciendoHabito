@@ -99,7 +99,7 @@ export function MacrocycleTimeline({ weeks, year, plans, routines, loads, today,
   if (!range.length) {
     return (
       <div className="rounded-2xl border border-dashed border-surface-border bg-surface-card px-4 py-10 text-center text-sm text-ink-muted">
-        Todavía no hay etapas ni rutinas con fechas este año. Marcá las etapas en «Calendario» o armá una rutina.
+        Todavía no hay etapas ni rutinas con fechas este año. Creá el macrociclo, marcá etapas en la vista «Amplia (año)» o armá una rutina.
       </div>
     )
   }

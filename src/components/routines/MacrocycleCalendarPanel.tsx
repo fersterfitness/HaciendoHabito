@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { FullscreenPanel } from '@/components/ui/FullscreenPanel'
 import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
   CalendarRange,
+  Columns2,
+  Maximize2,
   ChevronLeft,
   ChevronRight,
   Copy,
@@ -127,6 +129,13 @@ type Props = {
   studentName: string
   /** Se llama tras mover/copiar/editar rutinas para refrescar la pantalla de origen. */
   onChanged?: () => void
+  /**
+   * Feedback 08/12: pantalla dividida. `docked` = se muestra al costado de la rutina (no a pantalla
+   * completa); `onDock` cambia entre las dos formas (si falta, no se ofrece).
+   */
+  docked?: boolean
+  onDock?: (docked: boolean) => void
+  className?: string
 }
 
 const TRAINED_DOT: Record<TrainingDayMark, string> = {
@@ -456,7 +465,7 @@ function extraWeeks(macro: MacroWithChildren, routines: MacroRoutine[]): { befor
  * (días o semanas con tipo, título y notas); abajo, las rutinas del alumno. Nada se borra solo:
  * las rutinas eliminadas quedan como historial.
  */
-export function MacrocycleCalendarPanel({ open, onClose, studentId, studentName, onChanged }: Props) {
+export function MacrocycleCalendarPanel({ open, onClose, studentId, studentName, onChanged, docked = false, onDock, className }: Props) {
   const { user } = useAuthStore()
   const navigate = useAppNavigate()
   const phaseTypes = usePhaseTypes()
@@ -1162,7 +1171,7 @@ export function MacrocycleCalendarPanel({ open, onClose, studentId, studentName,
   )
 
   return (
-    <FullscreenPanel onClose={onClose} labelledBy="macro-title" className="max-w-[96rem]">
+    <DockOrFullscreen docked={docked} onClose={onClose} className={className}>
         <div className="flex shrink-0 flex-wrap items-start justify-between gap-3 border-b border-surface-border bg-surface-card px-4 py-3">
           <div className="min-w-0">
             <p className="text-3xs font-semibold text-brand-primary">Solo entrenador · el alumno no lo ve</p>
@@ -1170,9 +1179,11 @@ export function MacrocycleCalendarPanel({ open, onClose, studentId, studentName,
               <CalendarRange className="h-4 w-4 text-brand-primary" />
               Macrociclo {year} — {studentName}
             </h2>
-            <p className="mt-0.5 text-xs text-ink-muted">
-              Arrastrá sobre los días (o tocá el número de semana) para marcar un bloque con su tipo, título y notas. Las barras se mueven, se estiran y se copian.
-            </p>
+            {!docked ? (
+              <p className="mt-0.5 text-xs text-ink-muted">
+                Arrastrá sobre los días (o tocá el número de semana) para marcar un bloque con su tipo, título y notas. Las barras se mueven, se estiran y se copian.
+              </p>
+            ) : null}
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2">
             <div className="flex items-center rounded-xl border border-surface-border bg-surface-elevated/60">
@@ -1200,6 +1211,19 @@ export function MacrocycleCalendarPanel({ open, onClose, studentId, studentName,
             <Button type="button" variant="ghost" size="sm" onClick={() => navigate(`/routines/new?student=${studentId}`)}>
               Nueva rutina
             </Button>
+            {onDock ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                type="button"
+                onClick={() => onDock(!docked)}
+                className="max-lg:hidden"
+                title={docked ? 'Ver el calendario a pantalla completa' : 'Ver el calendario al lado de la rutina, mientras la armás'}
+              >
+                {docked ? <Maximize2 className="h-3.5 w-3.5" /> : <Columns2 className="h-3.5 w-3.5" />}
+                {docked ? 'Pantalla completa' : 'Al lado de la rutina'}
+              </Button>
+            ) : null}
             <Button
               variant="outline"
               size="icon"
@@ -1892,6 +1916,22 @@ export function MacrocycleCalendarPanel({ open, onClose, studentId, studentName,
             </>
           )}
         </div>
-    </FullscreenPanel>
+    </DockOrFullscreen>
+  )
+}
+
+/** A pantalla completa (modal) o acoplado al costado de la rutina (pantalla dividida). */
+function DockOrFullscreen({ docked, onClose, className, children }: { docked: boolean; onClose: () => void; className?: string; children: ReactNode }) {
+  if (!docked) {
+    return (
+      <FullscreenPanel onClose={onClose} labelledBy="macro-title" className="max-w-[96rem]">
+        {children}
+      </FullscreenPanel>
+    )
+  }
+  return (
+    <aside aria-labelledby="macro-title" className={cn('flex min-h-0 flex-col overflow-hidden bg-surface-base', className)}>
+      {children}
+    </aside>
   )
 }

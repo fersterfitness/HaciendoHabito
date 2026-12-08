@@ -96,6 +96,8 @@ export function RoutineDetailPage() {
   // v2 · La ficha del alumno abre la rutina con ?volumen=1 para ir directo al panel.
   const [showVolume, setShowVolume] = useState(() => IS_V2 && new URLSearchParams(window.location.search).has('volumen'))
   const [showMacro, setShowMacro] = useState(false)
+  /** Feedback 08/12: el calendario al costado de la rutina (pantalla dividida, como Comparar). */
+  const [macroDocked, setMacroDocked] = useState(false)
   // Kilos que anota el alumno desde el link; se vuelven a pedir al volver a la pestaña.
   const [exerciseLogs, setExerciseLogs] = useState<ExerciseLogsByExercise | null>(null)
   // Notas, esfuerzo y cierre de cada día que deja el alumno (misma recarga que los kilos).
@@ -1245,7 +1247,8 @@ export function RoutineDetailPage() {
   const isLibrary = !routine.student_id && !routine.former_student_name
   const studentLabel = routine.student?.full_name
     ?? (routine.former_student_name ? `${routine.former_student_name} (eliminado)` : null)
-  const showCompare = IS_V2 && comparing && !!routine.student_id
+  const showDockedMacro = IS_V2 && showMacro && macroDocked && !!routine.student_id
+  const showCompare = IS_V2 && comparing && !!routine.student_id && !showDockedMacro
 
   /** Preestablecida: sincroniza el blueprint antes de abrir el alta con él. */
   function assignLibraryRoutine() {
@@ -1325,7 +1328,22 @@ export function RoutineDetailPage() {
         </>
       ) : null}
 
-      <div className={showCompare ? 'lg:flex lg:items-start' : undefined}>
+      <div className={showCompare || showDockedMacro ? 'lg:flex lg:items-start' : undefined}>
+      {showDockedMacro && routine.student_id ? (
+        <MacrocycleCalendarPanel
+          open
+          docked
+          onDock={(d) => setMacroDocked(d)}
+          onClose={() => {
+            setShowMacro(false)
+            setMacroDocked(false)
+          }}
+          studentId={routine.student_id}
+          studentName={routine.student?.full_name ?? routine.name}
+          onChanged={() => void fetchData()}
+          className="hidden border-r border-surface-border lg:sticky lg:top-16 lg:flex lg:h-[calc(100dvh-4rem)] lg:w-[55%] lg:shrink-0"
+        />
+      ) : null}
       {showCompare && routine.student_id ? (
         <RoutineComparePane
           studentId={routine.student_id}
@@ -1336,7 +1354,7 @@ export function RoutineDetailPage() {
           className="hidden border-r border-surface-border lg:sticky lg:top-16 lg:flex lg:h-[calc(100dvh-4rem)] lg:w-[42%] lg:max-w-[560px] lg:shrink-0"
         />
       ) : null}
-      <div className={cn('page-shell-x page-shell-y space-y-4', showCompare && 'lg:min-w-0 lg:flex-1')}>
+      <div className={cn('page-shell-x page-shell-y space-y-4', (showCompare || showDockedMacro) && 'lg:min-w-0 lg:flex-1')}>
 
         {IS_V2 ? (
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl border border-surface-border bg-surface-card px-5 py-4">
@@ -1744,7 +1762,8 @@ export function RoutineDetailPage() {
 
       {routine.student_id ? (
         <MacrocycleCalendarPanel
-          open={showMacro}
+          open={showMacro && !showDockedMacro}
+          onDock={IS_V2 ? (d) => setMacroDocked(d) : undefined}
           onClose={() => setShowMacro(false)}
           studentId={routine.student_id}
           studentName={routine.student?.full_name ?? routine.name}
