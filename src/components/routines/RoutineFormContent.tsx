@@ -22,6 +22,7 @@ import type { Student, StudentRoutineNote } from '@/types/database'
 import { AlertCircle } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { RoutineSourcePicker, type RoutineSourceOption } from '@/components/routines/RoutineSourcePicker'
+import { MacroLinkPicker } from '@/components/routines/MacroLinkPicker'
 
 const schema = z.object({
   student_id: z.string().optional().or(z.literal('')),
@@ -563,6 +564,17 @@ export function RoutineFormContent({
               {...register('start_date')}
             />
           </div>
+          {watchStudentId && !editingLibrary ? (
+            <MacroLinkPicker
+              studentId={watchStudentId}
+              startDate={watch('start_date')}
+              excludeRoutineId={routineId}
+              onPick={(start, weeks) => {
+                setValue('start_date', start, { shouldValidate: true, shouldDirty: true })
+                setValue('duration_days', Math.min(364, weeks * 7), { shouldDirty: true })
+              }}
+            />
+          ) : null}
           {!isEditing && !editingLibrary && watchStudentId ? (
             <label className="flex items-start gap-2 text-xs text-ink-secondary">
               <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-brand-primary" {...register('draft')} />
