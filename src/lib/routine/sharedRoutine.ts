@@ -336,14 +336,24 @@ export function currentBlockIndex(blocks: Pick<SharedRoutineBlock, 'start_date' 
   return started.length ? started[started.length - 1]![1] : 0
 }
 
-/** Agrupa los ejercicios seguidos del mismo circuito (superserie). */
+/**
+ * Agrupa los ejercicios del mismo circuito (superserie) igual que el editor y el PDF: todos los del mismo
+ * grupo van juntos donde aparece el primero, aunque en el orden guardado no estén seguidos (pasa al
+ * agregar o mover un ejercicio del circuito después).
+ */
 export function groupExercises(list: SharedRoutineExercise[]): { circuit: boolean; items: SharedRoutineExercise[] }[] {
-  const out: { circuit: boolean; items: SharedRoutineExercise[]; key: number | null }[] = []
+  const out: { circuit: boolean; items: SharedRoutineExercise[] }[] = []
+  const seen = new Set<string>()
   for (const ex of list) {
-    const key = ex.is_superset && ex.superset_group != null ? ex.superset_group : null
-    const last = out[out.length - 1]
-    if (key != null && last && last.key === key) last.items.push(ex)
-    else out.push({ circuit: key != null, items: [ex], key })
+    if (seen.has(ex.id)) continue
+    if (ex.is_superset && ex.superset_group != null) {
+      const items = list.filter((e) => e.superset_group === ex.superset_group)
+      items.forEach((e) => seen.add(e.id))
+      out.push({ circuit: items.length > 1, items })
+    } else {
+      seen.add(ex.id)
+      out.push({ circuit: false, items: [ex] })
+    }
   }
-  return out.map(({ circuit, items }) => ({ circuit: circuit && items.length > 1, items }))
+  return out
 }

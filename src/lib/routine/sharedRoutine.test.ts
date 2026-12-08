@@ -79,6 +79,21 @@ describe('rutina compartida', () => {
       [false, 'd'],
     ])
   })
+
+  it('un ejercicio del circuito guardado fuera de orden no se separa (feedback 08/12)', () => {
+    const g = groupExercises([
+      ex({ id: 'sentadilla' }),
+      ex({ id: 'sillon', is_superset: true, superset_group: 3 }),
+      ex({ id: 'press' }),
+      ex({ id: 'crunch', is_superset: true, superset_group: 3 }),
+      ex({ id: 'sumo', is_superset: true, superset_group: 3 }),
+    ])
+    expect(g.map((x) => [x.circuit, x.items.map((i) => i.id).join('+')])).toEqual([
+      [false, 'sentadilla'],
+      [true, 'sillon+crunch+sumo'],
+      [false, 'press'],
+    ])
+  })
 })
 
 describe('reps por tiempo y RPE por serie', () => {
