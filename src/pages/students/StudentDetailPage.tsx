@@ -1739,6 +1739,7 @@ export function StudentDetailView({
             setAssignPresetOpen(false)
             navigate(`/routines?create=1&student=${id}&blueprint=${blueprintId}`)
           }}
+          onMacroAssigned={() => void reloadRoutines()}
         />
       ) : null}
     </div>

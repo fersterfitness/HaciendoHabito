@@ -10,22 +10,25 @@ import type { RoutineBlueprint } from '@/types/database'
 import { blueprintRoutineGroup, realBlueprints } from '@/lib/routine/blueprintFolders'
 import toast from 'react-hot-toast'
 import { cn } from '@/lib/utils'
+import { AssignPresetMacroModal } from '@/components/routines/AssignPresetMacroModal'
 import { Modal } from '@/components/ui/Modal'
 
 const SIN_MACRO = 'Sin macrociclo'
 
 export function AssignPresetRoutineModal({
   open,
-  studentId: _studentId,
+  studentId,
   studentName,
   onClose,
   onPick,
+  onMacroAssigned,
 }: {
   open: boolean
   studentId: string
   studentName: string
   onClose: () => void
   onPick: (blueprintId: string) => void
+  onMacroAssigned?: () => void
 }) {
   const { user } = useAuthStore()
   const [items, setItems] = useState<RoutineBlueprint[]>([])
@@ -34,6 +37,8 @@ export function AssignPresetRoutineModal({
   const [meso, setMeso] = useState('')
   const [rutina, setRutina] = useState('')
   const [variantId, setVariantId] = useState('')
+  /** Feedback 12/12 (15): asignar el macrociclo entero. */
+  const [wholeMacro, setWholeMacro] = useState(false)
 
   useEffect(() => {
     if (!open || !user) return
@@ -88,6 +93,19 @@ export function AssignPresetRoutineModal({
   }, [items, macro, meso, rutina])
 
   if (!open) return null
+  if (wholeMacro && macro)
+    return (
+      <AssignPresetMacroModal
+        macroName={macro}
+        studentId={studentId}
+        blueprints={items.filter((b) => (b.category?.trim() || SIN_MACRO) === macro)}
+        onClose={() => {
+          setWholeMacro(false)
+          onClose()
+        }}
+        onDone={() => onMacroAssigned?.()}
+      />
+    )
 
   return (
     <Modal open onClose={onClose} size="md" bare className="p-4">
@@ -124,6 +142,11 @@ export function AssignPresetRoutineModal({
             ))}
           </select>
         </label>
+        {macro && macro !== SIN_MACRO ? (
+          <Button type="button" variant="soft" size="sm" className="w-full" onClick={() => setWholeMacro(true)}>
+            Asignar el macrociclo entero (todas sus rutinas, una detrás de la otra)
+          </Button>
+        ) : null}
         <label className="block text-2xs font-medium text-ink-secondary">
           Mesociclo
           <select

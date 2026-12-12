@@ -3,7 +3,7 @@ import { controlSmClassName } from '@/lib/formControlClasses'
 import { useEffect, useState, useCallback, useMemo } from 'react'
 import { Link} from 'react-router-dom'
 import { useAppNavigate } from '@/hooks/useAppNavigate'
-import { ArrowRight, CalendarRange, Check, Copy, FolderOpen, Library, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { ArrowRight, CalendarRange, Check, Copy, FolderOpen, Library, Pencil, Plus, Trash2, UserPlus, X } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/stores/authStore'
 import { Button } from '@/components/ui/Button'
@@ -26,6 +26,7 @@ import { ensureLibraryRoutineForBlueprint } from '@/lib/routine/libraryRoutine'
 import { BlueprintFromStudentRoutineModal } from '@/components/routines/BlueprintFromStudentRoutineModal'
 import { confirmDialog, promptDialog } from '@/components/ui/dialogs'
 import { PresetMacroCalendar } from '@/components/routines/PresetMacroCalendar'
+import { AssignPresetMacroModal } from '@/components/routines/AssignPresetMacroModal'
 
 /** Lista de plantillas guardadas desde el detalle de rutina (pestaña dentro de Rutinas). */
 export function RoutineBlueprintsPanel() {
@@ -42,6 +43,8 @@ export function RoutineBlueprintsPanel() {
   const [openingId, setOpeningId] = useState<string | null>(null)
   /** Macrociclo con el calendario abierto. */
   const [calendarFor, setCalendarFor] = useState<string | null>(null)
+  /** Feedback 12/12 (15): macrociclo que se está asignando a un alumno. */
+  const [assignFor, setAssignFor] = useState<string | null>(null)
   /** Copiar una rutina de alumno a preestablecidas; `defaults` precarga la carpeta destino. */
   const [fromStudent, setFromStudent] = useState<{ category?: string; subcategory?: string; routineGroup?: string } | null>(null)
 
@@ -503,6 +506,11 @@ export function RoutineBlueprintsPanel() {
                     Calendario
                   </button>
                 )}
+                {isReal && realCount > 0 && (
+                  <Button variant="secondary" size="sm" className="h-6 px-2 text-3xs" onClick={() => setAssignFor(cat)}>
+                    <UserPlus className="h-3 w-3" aria-hidden /> Asignar a alumno
+                  </Button>
+                )}
                 {isReal && (
                   <button
                     type="button"
@@ -513,6 +521,14 @@ export function RoutineBlueprintsPanel() {
                   </button>
                 )}
               </div>
+              {assignFor === cat ? (
+                <AssignPresetMacroModal
+                  macroName={cat}
+                  blueprints={items.filter((bp) => (bp.category?.trim() || '') === cat && !isBlueprintFolderPlaceholder(bp))}
+                  onClose={() => setAssignFor(null)}
+                  onDone={(sid) => navigate(`/students/${sid}`)}
+                />
+              ) : null}
               {calendarFor === cat ? (
                 <PresetMacroCalendar
                   macroName={cat}

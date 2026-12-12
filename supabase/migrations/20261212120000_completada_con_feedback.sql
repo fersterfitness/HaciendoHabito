@@ -88,12 +88,14 @@ BEGIN
     GET DIAGNOSTICS v_closed = ROW_COUNT;
   END IF;
 
-  IF v_r.start_date IS NOT NULL THEN
-    PERFORM public.shift_routine_dates(p_routine_id, v_today - v_r.start_date);
-  END IF;
+  -- Primero activa y después corre las fechas: así las rutinas encadenadas que siguen se corren con ella
+  -- (20261212140000_rutinas_encadenadas.sql).
   UPDATE public.routines
      SET status = 'activa', anchor_first_day = true, last_status_change = now(), completed_at = NULL
    WHERE id = p_routine_id;
+  IF v_r.start_date IS NOT NULL THEN
+    PERFORM public.shift_routine_dates(p_routine_id, v_today - v_r.start_date);
+  END IF;
   RETURN v_closed;
 END;
 $$;

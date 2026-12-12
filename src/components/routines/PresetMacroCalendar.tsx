@@ -8,7 +8,7 @@ import { blockColor, blockTypeLabel } from '@/lib/macrocycle/macrocycle'
 import { usePhaseTypes } from '@/lib/macrocycle/phaseTypes'
 import { MESO_COLORS } from '@/lib/macrocycle/structure'
 import { blueprintLibraryRoutineId, blueprintRoutineGroup } from '@/lib/routine/blueprintFolders'
-import { weekDatesFromStart } from '@/lib/routine/routineBlueprint'
+import { presetSlots } from '@/lib/routine/assignPresetMacro'
 import { controlSmClassName } from '@/lib/formControlClasses'
 import { cn } from '@/lib/utils'
 import type { Json, RoutineBlueprint } from '@/types/database'
@@ -26,16 +26,6 @@ function payloadWeeks(bp: RoutineBlueprint): Week[] {
   if (!Array.isArray(blocks)) return []
   return (blocks as Week[]).slice().sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
 }
-
-const sortNames = (a: string, b: string) => (a === '' ? 1 : b === '' ? -1 : a.localeCompare(b, 'es'))
-
-function nextMonday(): string {
-  const d = new Date()
-  d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7))
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
-
-const short = (ymd: string) => `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}`
 
 /**
  * Calendario de un macrociclo preestablecido: los mesociclos y sus rutinas una detrás de otra,
@@ -55,33 +45,12 @@ export function PresetMacroCalendar({
 }) {
   const phaseTypes = usePhaseTypes()
   const [phasesOpen, setPhasesOpen] = useState(false)
-  const [startDate, setStartDate] = useState(nextMonday)
   const [variantBySlot, setVariantBySlot] = useState<Record<string, string>>({})
   const [editing, setEditing] = useState<{ bpId: string; index: number } | null>(null)
   const [saving, setSaving] = useState(false)
 
   /** Mesociclo → rutina (cada rutina es una posición; sus variantes son alternativas). */
-  const slots = useMemo(() => {
-    const byMeso = new Map<string, Map<string, RoutineBlueprint[]>>()
-    for (const bp of blueprints) {
-      const meso = bp.subcategory?.trim() || ''
-      const rut = blueprintRoutineGroup(bp)
-      if (!byMeso.has(meso)) byMeso.set(meso, new Map())
-      const ruts = byMeso.get(meso)!
-      if (!ruts.has(rut)) ruts.set(rut, [])
-      ruts.get(rut)!.push(bp)
-    }
-    const out: Slot[] = []
-    for (const meso of [...byMeso.keys()].sort(sortNames)) {
-      const ruts = byMeso.get(meso)!
-      for (const rut of [...ruts.keys()].sort(sortNames)) {
-        const list = ruts.get(rut)!.slice().sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.name.localeCompare(b.name, 'es'))
-        if (rut) out.push({ key: `${meso}/${rut}`, meso, label: rut, variants: list })
-        else for (const bp of list) out.push({ key: `${meso}/#${bp.id}`, meso, label: bp.name, variants: [bp] })
-      }
-    }
-    return out
-  }, [blueprints])
+  const slots: Slot[] = useMemo(() => presetSlots(blueprints, blueprintRoutineGroup), [blueprints])
 
   const rows = useMemo(() => {
     let offset = 0
@@ -147,14 +116,11 @@ export function PresetMacroCalendar({
           <h3 className="text-sm font-semibold text-ink-primary">Calendario · {macroName}</h3>
           <p className="text-2xs text-ink-muted">
             Macrociclo › Mesociclo › Semana, como la Línea general del alumno: las rutinas de cada mesociclo van una detrás de otra. Tocá una
-            semana de una rutina para marcar su etapa: al asignarla a un alumno, pasa a su calendario con las fechas reales.
+            semana de una rutina para marcar su etapa. No tiene fechas: al asignarla a un alumno toma las suyas y se van
+            acomodando a medida que entrena.
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <label className="flex items-center gap-1.5 text-2xs text-ink-muted">
-            Inicio de ejemplo
-            <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value || nextMonday())} className={cn(controlSmClassName, 'w-36')} />
-          </label>
           <Button type="button" variant="ghost" size="icon" onClick={onClose} title="Cerrar calendario">
             <X className="h-4 w-4" />
           </Button>
@@ -202,7 +168,6 @@ export function PresetMacroCalendar({
               {Array.from({ length: totalWeeks }, (_, i) => (
                 <div key={i} className="shrink-0 border-l border-surface-border/60 px-1 py-1.5 text-center" style={{ width: CELL_W }}>
                   <span className="block font-semibold text-ink-secondary">S{i + 1}</span>
-                  {short(weekDatesFromStart(startDate, i).start_date)}
                 </div>
               ))}
             </div>
