@@ -100,6 +100,8 @@ export interface SharedRoutine {
     updated_at: string | null
     /** Nombre del nivel que puso el entrenador (desde 20261202130000). */
     level_name?: string | null
+    /** Feedback 12/12 (8): machete del alumno (desde 20261212130000). */
+    student_guide?: string | null
     blocks: SharedRoutineBlock[]
   } | null
   feedback: { public_token: string; email: string | null; gender?: string | null; period: string | null; done: boolean } | null

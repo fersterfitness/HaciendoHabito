@@ -616,6 +616,8 @@ export interface Routine {
   former_student_name?: string | null
   /** Feedback 04/12: cuándo se habilitó para que el alumno registre (null = modo explicación; undefined = sin la migración). */
   student_enabled_at?: string | null
+  /** Feedback 12/12 (8): machete del alumno (20261212130000; undefined = sin la migración). */
+  student_guide?: string | null
   created_at: string
   updated_at: string
   student?: Student

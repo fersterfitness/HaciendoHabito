@@ -262,6 +262,10 @@ export function RoutineFormContent({
         .eq('routine_id', sourceRoutineId)
         .order('sort_order')
       if (blocksError) throw new Error(blocksError.message)
+      // Feedback 12/12 (8): el machete de la preestablecida pasa a la rutina del alumno (sin la migración, nada).
+      const { data: src } = await supabase.from('routines').select('student_guide').eq('id', sourceRoutineId).maybeSingle()
+      const guide = (src as { student_guide?: string | null } | null)?.student_guide
+      if (guide?.trim()) await supabase.from('routines').update({ student_guide: guide }).eq('id', targetRoutineId)
 
       for (const block of (templateBlocks ?? []) as Array<{
         name: string

@@ -2,7 +2,7 @@ import { type ButtonHTMLAttributes, Fragment, type ReactNode, useCallback, useEf
 import { useParams, useSearchParams } from 'react-router-dom'
 import { format } from 'date-fns'
 import { es } from 'date-fns/locale'
-import { CalendarHeart, Check, ChevronDown, ChevronLeft, Lock, Dumbbell, Droplet, Flame, LifeBuoy, Link2, MessageCircle, Pin, Play, Timer, TrendingUp } from 'lucide-react'
+import { CalendarHeart, Check, ChevronDown, ChevronLeft, Lock, Dumbbell, Droplet, Flame, LifeBuoy, Link2, MessageCircle, NotebookPen, Pin, Play, Timer, TrendingUp } from 'lucide-react'
 import {
   currentBlockIndex,
   exerciseDetails,
@@ -718,6 +718,19 @@ export function PublicRoutinePage() {
               <Play size={13} fill="currentColor" aria-hidden /> A entrenar
             </HhrButton>
           </div>
+          {routine?.student_guide?.trim() ? (
+            <details className="hhr-card hhr-guide hhr-pane hhr-pane-entrenar">
+              <summary>
+                <NotebookPen size={18} strokeWidth={2} aria-hidden />
+                <span>
+                  <b>Machete</b>
+                  <small>Aclaraciones de {proLabel} para esta rutina</small>
+                </span>
+                <ChevronDown className="hhr-chev" size={18} strokeWidth={1.8} aria-hidden />
+              </summary>
+              <p>{routine.student_guide.trim()}</p>
+            </details>
+          ) : null}
           <section className="hhr-overview hhr-pane hhr-pane-progreso" aria-label="Tu progreso semanal">
             <div className="hhr-hero-mid">
               <div className="hhr-hero-text">

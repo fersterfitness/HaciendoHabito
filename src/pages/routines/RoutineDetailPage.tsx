@@ -37,6 +37,7 @@ import { downloadRoutineProgressLogPdf } from '@/lib/routine/downloadRoutineProg
 import { RoutineProgressionGuidePanel } from '@/components/routines/RoutineProgressionGuidePanel'
 import { RoutineVolumePanel } from '@/components/routines/RoutineVolumePanel'
 import { RoutineComparePane } from '@/components/routines/RoutineComparePane'
+import { StudentGuideCard } from '@/components/routines/StudentGuideCard'
 import { ExerciseLogsContext, fetchRoutineExerciseLogs, type ExerciseLogsByExercise } from '@/lib/routine/exerciseLogs'
 import { TrainingExtrasContext, fetchRoutineTrainingExtras, type TrainingExtras } from '@/lib/routine/studentTrainingLog'
 import { activateRoutineDraft } from '@/lib/routine/routineDraft'
@@ -1438,6 +1439,13 @@ export function RoutineDetailPage() {
                 ) : null}
               </dl>
             ) : null}
+            <StudentGuideCard
+              routineId={routine.id}
+              value={routine.student_guide}
+              routineName={routine.name}
+              studentName={studentLabel}
+              onSaved={(v) => setRoutine((r) => (r ? { ...r, student_guide: v } : r))}
+            />
             {/* Feedback 04/12 (7): modo explicación hasta que el entrenador la habilita para el alumno. */}
             {routine.student_id && routine.student_enabled_at !== undefined ? (
               routine.student_enabled_at === null ? (
