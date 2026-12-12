@@ -843,6 +843,11 @@ export function RoutineDetailPage() {
   // ── Exercises ─────────────────────────────────────────────────────────────
 
   async function replaceRoutineExercise(dayId: string, routineExerciseId: string, exercise: Exercise) {
+    // Feedback 12/12 (2): el mismo ejercicio en las otras semanas/días, para ofrecer cambiarlo en todas.
+    const before = blocks.flatMap((b) => b.days.flatMap((d) => d.exercises)).find((e) => e.id === routineExerciseId)
+    const others = before
+      ? blocks.flatMap((b) => b.days.flatMap((d) => d.exercises.filter((e) => e.id !== routineExerciseId && e.exercise_id === before.exercise_id)))
+      : []
     const { data, error } = await supabase
       .from('routine_exercises')
       // Mantener series/reps/etc.; al cambiar el movimiento del catálogo, el video custom del día anterior no aplica.
@@ -866,15 +871,38 @@ export function RoutineDetailPage() {
       })),
     )
     setShowExercisePicker(null)
+    if (!others.length || before?.exercise_id === exercise.id) return
+    const oldName = before?.exercise?.name ?? 'El ejercicio'
+    const all = await confirmDialog({
+      title: '¿Cambiarlo también en las otras semanas?',
+      description: `${oldName} aparece ${others.length} ${others.length === 1 ? 'vez más' : 'veces más'} en esta rutina. Se cambia por ${exercise.name} en todas, con las series, repeticiones y notas de cada una. «Cancelar» lo deja cambiado solo acá.`,
+      confirmLabel: 'Cambiar en todas',
+      variant: 'warning',
+    })
+    if (!all) return
+    const { data: rows, error: err2 } = await supabase
+      .from('routine_exercises')
+      .update({ exercise_id: exercise.id, video_url: null })
+      .in('id', others.map((e) => e.id))
+      .select('*, exercise:exercise_library(*, muscle_group:muscle_groups(id, name, slug))')
+    if (err2) {
+      toast.error(err2.message)
+      return
+    }
+    const byId = new Map(((rows ?? []) as unknown as ExWithExercise[]).map((r) => [r.id, r]))
+    setBlocks((prev) =>
+      prev.map((b) => ({ ...b, days: b.days.map((d) => ({ ...d, exercises: d.exercises.map((e) => byId.get(e.id) ?? e) })) })),
+    )
+    toast.success(`Cambiado en ${byId.size + 1} lugares`)
   }
 
-  async function addExercise(dayId: string, exercise: Exercise) {
+  async function addExercise(dayId: string, exercise: Exercise, extra?: Partial<RoutineExercise>) {
     const block = blocks.find((b) => b.days.some((d) => d.id === dayId))
     const day = block?.days.find((d) => d.id === dayId)
     const sortOrder = day?.exercises.length ?? 0
     const { data, error } = await supabase
       .from('routine_exercises')
-      .insert({ day_id: dayId, exercise_id: exercise.id, sort_order: sortOrder, sets: 3, reps_scheme: null, reps_min: null, reps_max: null, is_superset: false })
+      .insert({ day_id: dayId, exercise_id: exercise.id, sort_order: sortOrder, sets: 3, reps_scheme: null, reps_min: null, reps_max: null, is_superset: false, ...extra })
       .select('*, exercise:exercise_library(*, muscle_group:muscle_groups(id, name, slug))')
       .single()
     if (error) { toast.error(error.message); return }
@@ -1687,7 +1715,16 @@ export function RoutineDetailPage() {
               ? 'Se mantienen series, repeticiones, pesos y notas de esta fila.'
               : undefined
           }
-          onSelect={(ex) => {
+          onPastePreset={
+            showExercisePicker.replaceRoutineExerciseId
+              ? undefined
+              : () => {
+                  setPresetPickerDayId(showExercisePicker.dayId)
+                  setShowExercisePicker(null)
+                }
+          }
+          withMethods={!showExercisePicker.replaceRoutineExerciseId}
+          onSelect={(ex, extra) => {
             if (showExercisePicker.replaceRoutineExerciseId) {
               void replaceRoutineExercise(
                 showExercisePicker.dayId,
@@ -1695,7 +1732,7 @@ export function RoutineDetailPage() {
                 ex,
               )
             } else {
-              void addExercise(showExercisePicker.dayId, ex)
+              void addExercise(showExercisePicker.dayId, ex, extra)
             }
           }}
           onClose={() => setShowExercisePicker(null)}

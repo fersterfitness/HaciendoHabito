@@ -389,7 +389,7 @@ export function ExerciseRow({ exercise, onUpdate, onApplyMethodWeekPlan, onApply
       {IS_V2 ? (
         <input
           className={cn(controlSmClassName, 'w-full px-2')}
-          placeholder="Notas técnicas..."
+          placeholder="Notas para el alumno (las ve en su app)..."
           value={notes}
           onChange={(e) => onNotesChange(e.target.value)}
         />
@@ -568,7 +568,7 @@ export function ExerciseRow({ exercise, onUpdate, onApplyMethodWeekPlan, onApply
       {!IS_V2 ? (
         <input
           className={cn(controlSmClassName, 'w-full px-2')}
-          placeholder="Notas técnicas..."
+          placeholder="Notas para el alumno (las ve en su app)..."
           value={notes}
           onChange={(e) => onNotesChange(e.target.value)}
         />
@@ -649,7 +649,9 @@ function CoachNoteField({ exerciseName, exerciseId }: { exerciseName: string | n
   const [busy, setBusy] = useState(false)
   // Feedback nov24: con la migración nueva las notas son por semana y pueden ser varias. La nota vieja
   // (por nombre, en todas las semanas) se sigue mostrando para poder editarla o borrarla.
-  if (ctx?.items && !open && !saved) return <CoachNoteItemsField target={{ exerciseId }} />
+  // Feedback 12/12 (6): en el ejercicio ya no se agregan notas nuevas por acá; va todo en las notas de abajo
+  // (las ve el alumno y también se pueden poner en las preestablecidas). Las que ya estaban se siguen viendo.
+  if (ctx?.items && !open && !saved) return <CoachNoteItemsField target={{ exerciseId }} canAdd={false} />
   if (!ctx || !key) return null
 
   async function save() {
@@ -677,15 +679,11 @@ function CoachNoteField({ exerciseName, exerciseId }: { exerciseName: string | n
         </Button>
         {ctx.items ? (
           <div className="basis-full">
-            <CoachNoteItemsField target={{ exerciseId }} />
+            <CoachNoteItemsField target={{ exerciseId }} canAdd={false} />
           </div>
         ) : null}
       </div>
-    ) : (
-      <Button variant="ghost" size="sm" className="self-start text-ink-muted" onClick={() => { setDraft(''); setOpen(true) }}>
-        + Nota para el alumno
-      </Button>
-    )
+    ) : null
 
   return (
     <div className="space-y-1 rounded-lg border border-surface-border p-2">

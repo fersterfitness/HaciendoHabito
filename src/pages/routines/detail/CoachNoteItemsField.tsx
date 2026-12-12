@@ -18,7 +18,7 @@ import {
  * Feedback nov24 (tanda 2): notas para el alumno de un ejercicio de esta semana o de un circuito. Puede haber
  * varias; cada una muestra si el alumno ya marcó «Lo vi». Solo con la migración 20261127130000.
  */
-export function CoachNoteItemsField({ target, label = 'Nota para el alumno' }: { target: CoachNoteTarget; label?: string }) {
+export function CoachNoteItemsField({ target, label = 'Nota para el alumno', canAdd = true }: { target: CoachNoteTarget; label?: string; canAdd?: boolean }) {
   const ctx = useCoachNotes()
   // `null` = cerrado; '' = nota nueva; id = editando esa.
   const [editing, setEditing] = useState<string | null>(null)
@@ -133,7 +133,7 @@ export function CoachNoteItemsField({ target, label = 'Nota para el alumno' }: {
       )}
       {editing === '' ? (
         editor
-      ) : (
+      ) : !canAdd ? null : (
         <Button variant="ghost" size="sm" className="self-start text-ink-muted" onClick={() => { setDraft(''); setAllWeeks(false); setEditing('') }}>
           + {label}
         </Button>

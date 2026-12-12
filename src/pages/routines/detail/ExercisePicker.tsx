@@ -1,6 +1,6 @@
 import { controlMdClassName, controlSmClassName } from '@/lib/formControlClasses'
 import { useEffect, useState, useMemo } from 'react'
-import { Plus, ChevronDown, ChevronRight, X } from 'lucide-react'
+import { Boxes, BookOpen, Plus, ChevronDown, ChevronRight, X } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/stores/authStore'
 import { AUTOFOCUS_SEARCH } from '@/lib/pointer'
@@ -8,23 +8,55 @@ import { Button } from '@/components/ui/Button'
 import { Spinner } from '@/components/ui/Spinner'
 import { cn } from '@/lib/utils'
 import { slugifyMuscleCatalogName, nextMuscleGroupSortOrder } from '@/lib/exercise/muscleGroupCatalog'
-import type { Exercise, MuscleGroup } from '@/types/database'
+import type { Exercise, MuscleGroup, RoutineExercise, TrainingMethod } from '@/types/database'
 import toast from 'react-hot-toast'
 import { Modal } from '@/components/ui/Modal'
 import { type ExerciseWithGroup, type MuscleGroupOption } from './routineDetailShared'
 
 export function ExercisePicker({
-  onSelect,
+  onSelect: onSelectRaw,
   onClose,
   title = 'Seleccionar ejercicio',
   subtitle,
+  onPastePreset,
+  withMethods = false,
 }: {
-  onSelect: (ex: Exercise) => void
+  /** `extra`: lo del método elegido arriba (feedback 12/12, 7), para guardarlo junto con el ejercicio. */
+  onSelect: (ex: Exercise, extra?: Partial<RoutineExercise>) => void
   onClose: () => void
   title?: string
   subtitle?: string
+  /** Feedback 12/12 (7): pegar un circuito o preestablecido desde acá mismo. */
+  onPastePreset?: () => void
+  /** Feedback 12/12 (7): agregar el ejercicio con un método ya aplicado. */
+  withMethods?: boolean
 }) {
   const { user } = useAuthStore()
+  const [methods, setMethods] = useState<TrainingMethod[]>([])
+  const [methodId, setMethodId] = useState('')
+  useEffect(() => {
+    if (!withMethods || !user?.id) return
+    let cancelled = false
+    void supabase
+      .from('training_methods')
+      .select('*')
+      .eq('owner_id', user.id)
+      .order('sort_order')
+      .then(({ data }) => {
+        if (!cancelled) setMethods((data as TrainingMethod[] | null) ?? [])
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [withMethods, user?.id])
+  const onSelect = (ex: Exercise) => {
+    const m = methods.find((x) => x.id === methodId)
+    if (!m) return onSelectRaw(ex)
+    const extra: Partial<RoutineExercise> = { training_method_id: m.id, method_coach_notes: m.coach_guide || null }
+    if (m.default_reps_scheme) extra.reps_scheme = m.default_reps_scheme
+    if (m.default_sets != null) extra.sets = m.default_sets
+    onSelectRaw(ex, extra)
+  }
   const [exercises, setExercises]   = useState<ExerciseWithGroup[]>([])
   const [muscleCatalog, setMuscleCatalog] = useState<MuscleGroup[]>([])
   const [search, setSearch]         = useState('')
@@ -137,6 +169,32 @@ export function ExercisePicker({
       </div>
       <Button variant="ghost" size="iconSm" onClick={onClose} className="hh-hit -m-1.5 shrink-0 text-ink-muted" aria-label="Cerrar"><X className="h-4 w-4" /></Button>
     </div>
+    {onPastePreset || withMethods ? (
+      <div className="flex flex-wrap items-center gap-2 border-b border-surface-border px-4 py-2.5">
+        {onPastePreset ? (
+          <Button variant="secondary" size="sm" onClick={onPastePreset}>
+            <Boxes className="h-3.5 w-3.5" aria-hidden /> Pegar circuito o preestablecido
+          </Button>
+        ) : null}
+        {withMethods ? (
+          <label className="flex min-w-0 items-center gap-1.5 text-2xs text-ink-secondary">
+            <BookOpen className="h-3.5 w-3.5 shrink-0 text-ink-muted" aria-hidden />
+            <span className="shrink-0">Agregar con método</span>
+            <select
+              className={cn(controlSmClassName, 'min-w-0 max-w-[12rem] px-2')}
+              value={methodId}
+              onChange={(e) => setMethodId(e.target.value)}
+              aria-label="Método para el ejercicio que elijas"
+            >
+              <option value="">Ninguno</option>
+              {methods.map((m) => (
+                <option key={m.id} value={m.id}>{m.name}</option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+      </div>
+    ) : null}
     <div className="px-4 py-3">
       <input
         autoFocus={AUTOFOCUS_SEARCH}
