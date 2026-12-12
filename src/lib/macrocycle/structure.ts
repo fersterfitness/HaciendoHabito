@@ -63,6 +63,9 @@ export type MacroWithChildren = Macrocycle & { mesos: Mesocycle[]; milestones: M
 
 export const MESO_COLORS = ['#3b82f6', '#f97316', '#f43f5e', '#a78bfa', '#34d399', '#eab308', '#14b8a6', '#64748b']
 
+/** Colores para distinguir un macrociclo del otro (feedback 12/12, 16). */
+export const MACRO_COLORS = ['#a78bfa', '#38bdf8', '#f97316', '#34d399', '#f43f5e', '#eab308']
+
 /** Sugerencias al agregar un mesociclo: siempre se pueden renombrar, partir o estirar. */
 export const MESO_TEMPLATES: { title: string; weeks: number; color: string }[] = [
   { title: 'Base', weeks: 4, color: '#14b8a6' },

@@ -28,6 +28,7 @@ import {
   deleteMilestone,
   keep,
   macroWeeks,
+  MACRO_COLORS,
   MESO_COLORS,
   MESO_TEMPLATES,
   mondayOfYmd,
@@ -1283,15 +1284,34 @@ function MilestonesEditor({ macro, onChanged }: { macro: MacroWithChildren; onCh
   )
 }
 
-/** Alta de un macrociclo: título, inicio y fecha objetivo opcional; arranca con un mesociclo. */
-export function NewMacrocycleForm({ studentId, defaultStart, onCreated, onCancel }: { studentId: string; defaultStart: string; onCreated: (id: string) => void; onCancel?: () => void }) {
+/**
+ * Alta de un macrociclo: título, color, inicio y fecha objetivo opcional; arranca con un mesociclo.
+ * Feedback 12/12 (16): queda siempre a la vista en la Línea general (sin botón «Nuevo macrociclo») para
+ * crear uno al lado del otro; `defaultStart` es la semana siguiente al último.
+ */
+export function NewMacrocycleForm({
+  studentId,
+  defaultStart,
+  defaultColor = MACRO_COLORS[0]!,
+  onCreated,
+  onCancel,
+}: {
+  studentId: string
+  defaultStart: string
+  defaultColor?: string
+  onCreated: (id: string) => void
+  onCancel?: () => void
+}) {
   const [title, setTitle] = useState('')
   const [start, setStart] = useState(defaultStart)
   const [end, setEnd] = useState('')
+  const [color, setColor] = useState(defaultColor)
   const [busy, setBusy] = useState(false)
+  useEffect(() => setStart(defaultStart), [defaultStart])
+  useEffect(() => setColor(defaultColor), [defaultColor])
   async function create() {
     setBusy(true)
-    const { id, error } = await saveMacro({ student_id: studentId, title: (title || 'Macrociclo').toUpperCase(), notes: null, color: '#a78bfa', start_date: start, end_date: end || null, hidden: false })
+    const { id, error } = await saveMacro({ student_id: studentId, title: (title || 'Macrociclo').toUpperCase(), notes: null, color, start_date: start, end_date: end || null, hidden: false })
     if (!error && id) {
       const err = await saveMesos(id, [], [{ id: newId(), macrocycle_id: id, title: 'Mesociclo 1', notes: null, color: MESO_COLORS[0]!, weeks: 4, sort_order: 0 }])
       if (err) toast.error(err)
@@ -1301,10 +1321,13 @@ export function NewMacrocycleForm({ studentId, defaultStart, onCreated, onCancel
       toast.error(error ?? 'No se pudo crear')
       return
     }
+    setTitle('')
+    setEnd('')
     onCreated(id)
   }
   return (
-    <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-surface-border/90 bg-surface-card p-4 shadow-card">
+    <div className="flex flex-wrap items-end gap-x-3 gap-y-2 rounded-2xl border border-dashed border-surface-border bg-surface-card px-4 py-3" style={{ boxShadow: `inset 3px 0 0 ${color}` }}>
+      <p className="basis-full text-xs font-semibold text-ink-primary">Nuevo macrociclo</p>
       <label className="grid gap-1 text-xs">
         <span className="text-3xs text-ink-muted">Título</span>
         <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Ej.: MACROCICLO ATR · 12 SEM" className={cn(controlSmClassName, 'h-9 w-64')} />
@@ -1317,6 +1340,25 @@ export function NewMacrocycleForm({ studentId, defaultStart, onCreated, onCancel
         <span className="text-3xs text-ink-muted">Fecha objetivo (opcional)</span>
         <input type="date" value={end} onChange={(e) => setEnd(e.target.value)} className={cn(controlSmClassName, 'h-9')} />
       </label>
+      <div className="grid gap-1 text-xs">
+        <span className="text-3xs text-ink-muted">Color</span>
+        <div className="flex h-9 items-center gap-1.5" role="radiogroup" aria-label="Color del macrociclo">
+          {MACRO_COLORS.map((c) => (
+            <Button
+              key={c}
+              type="button"
+              variant="ghost"
+              size="iconSm"
+              role="radio"
+              aria-checked={c === color}
+              aria-label={`Color ${c}`}
+              onClick={() => setColor(c)}
+              className={cn('h-6 w-6 rounded-full p-0', c === color && 'ring-2 ring-ink-primary ring-offset-2 ring-offset-surface-card')}
+              style={{ background: c }}
+            />
+          ))}
+        </div>
+      </div>
       <Button type="button" disabled={busy || !start} onClick={() => void create()}>
         <Plus className="h-4 w-4" /> Crear macrociclo
       </Button>

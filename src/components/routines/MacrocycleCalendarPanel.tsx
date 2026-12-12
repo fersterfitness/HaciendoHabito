@@ -47,7 +47,7 @@ import {
   ymd,
   type CalendarWeek,
 } from '@/lib/macrocycle/macrocycle'
-import { addDays, parseISO } from 'date-fns'
+import { addDays, format, parseISO } from 'date-fns'
 import { usePhaseTypes } from '@/lib/macrocycle/phaseTypes'
 import { PhaseTypesEditor } from '@/components/routines/PhaseTypesEditor'
 import { invalidateRoutines } from '@/data/routines'
@@ -75,7 +75,7 @@ import { computeWeekVolume, overloadedMuscles, VOLUME_MUSCLES, type MuscleId } f
 import { hasLandmarks, LANDMARK_FIELDS, landmarkIssue, type Landmark, type VolumeLandmarks } from '@/lib/volume/landmarks'
 import { MacrocycleMonthView, MacrocycleTimeline, type WeekLoad } from '@/components/routines/MacrocyclePlanViews'
 import { MacrocycleStructureView, NewMacrocycleForm } from '@/components/routines/MacrocycleStructureView'
-import { loadStructure, loadWeekRows, mondayOfYmd, STRUCTURE_SQL_HINT, type MacroWithChildren, type WeekRow } from '@/lib/macrocycle/structure'
+import { loadStructure, loadWeekRows, MACRO_COLORS, mondayOfYmd, STRUCTURE_SQL_HINT, type MacroWithChildren, type WeekRow } from '@/lib/macrocycle/structure'
 
 /** v2 · «Hombro → Deltoides»: el músculo de la molestia, si se reconoce en lo que escribió el alumno. */
 function painMuscleText(note: string): string {
@@ -443,6 +443,18 @@ function PlanEditor({
 
 // ─── Panel ──────────────────────────────────────────────────────────────────
 
+/** Lunes siguiente al fin del último macrociclo (o esta semana si no hay). */
+function nextMacroStart(macros: MacroWithChildren[], today: string): string {
+  let last: string | null = null
+  for (const m of macros) {
+    const weeks = m.mesos.reduce((n, x) => n + x.weeks, 0)
+    const end = weeks ? format(addDays(parseISO(mondayOfYmd(m.start_date)), weeks * 7), 'yyyy-MM-dd') : mondayOfYmd(m.start_date)
+    if (!last || end > last) last = end
+  }
+  const now = mondayOfYmd(today)
+  return last && last > now ? last : now
+}
+
 /**
  * Feedback 08/12 («Todo el camino»): cuántas semanas mostrar antes y después del macrociclo para que entren
  * todas las rutinas del alumno (las que hizo antes y las que siguen). Tope de 3 años para atrás.
@@ -501,7 +513,6 @@ export function MacrocycleCalendarPanel({ open, onClose, studentId, studentName,
   const [macros, setMacros] = useState<MacroWithChildren[]>([])
   const [structureReady, setStructureReady] = useState(true)
   const [macroId, setMacroId] = useState<string | null>(null)
-  const [creatingMacro, setCreatingMacro] = useState(false)
   const [weekRows, setWeekRows] = useState<Map<string, WeekRow>>(new Map())
   const [rowsFull, setRowsFull] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -1264,7 +1275,7 @@ export function MacrocycleCalendarPanel({ open, onClose, studentId, studentName,
                 />
                 {view !== 'mes' ? (
                   <div className="ml-auto flex flex-wrap items-center gap-1.5">
-                    {view === 'linea' && macros.length > 0 && !creatingMacro ? (
+                    {view === 'linea' && macros.length > 0 ? (
                       <>
                         <span className="text-2xs text-ink-muted">Ver:</span>
                         <Button type="button" size="sm" variant={lineRange === 'todo' ? 'secondary' : 'ghost'} onClick={() => setLineRange('todo')}>
@@ -1286,7 +1297,7 @@ export function MacrocycleCalendarPanel({ open, onClose, studentId, studentName,
                 ) : null}
               </div>
 
-              {view === 'linea' && structureReady && (macros.length > 0 || creatingMacro) ? (
+              {view === 'linea' && structureReady && macros.length > 0 ? (
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-center gap-2">
                     {macros.map((m) => (
@@ -1294,32 +1305,25 @@ export function MacrocycleCalendarPanel({ open, onClose, studentId, studentName,
                         key={m.id}
                         type="button"
                         size="sm"
-                        variant={m.id === macroId && !creatingMacro ? 'secondary' : 'ghost'}
-                        onClick={() => {
-                          setCreatingMacro(false)
-                          setMacroId(m.id)
-                        }}
+                        variant={m.id === macroId ? 'secondary' : 'ghost'}
+                        onClick={() => setMacroId(m.id)}
                       >
                         <span className="h-2.5 w-2.5 rounded-full" style={{ background: m.color ?? '#a78bfa' }} />
                         {m.title}
                       </Button>
                     ))}
-                    <Button type="button" size="sm" variant="outline" onClick={() => setCreatingMacro(true)}>
-                      <Plus className="h-3.5 w-3.5" /> Nuevo macrociclo
-                    </Button>
                   </div>
-                  {creatingMacro ? (
-                    <NewMacrocycleForm
-                      studentId={studentId}
-                      defaultStart={mondayOfYmd(today)}
-                      onCancel={macros.length ? () => setCreatingMacro(false) : undefined}
-                      onCreated={(id) => {
-                        setCreatingMacro(false)
-                        setMacroId(id)
-                        void reload()
-                      }}
-                    />
-                  ) : macros.find((m) => m.id === macroId) ? (
+                  {/* Feedback 12/12 (16): el alta queda en la misma pantalla, para armar uno al lado del otro. */}
+                  <NewMacrocycleForm
+                    studentId={studentId}
+                    defaultStart={nextMacroStart(macros, today)}
+                    defaultColor={MACRO_COLORS[macros.length % MACRO_COLORS.length]}
+                    onCreated={(id) => {
+                      setMacroId(id)
+                      void reload()
+                    }}
+                  />
+                  {macros.find((m) => m.id === macroId) ? (
                     <MacrocycleStructureView
                       key={macroId}
                       studentId={studentId}
@@ -1344,18 +1348,18 @@ export function MacrocycleCalendarPanel({ open, onClose, studentId, studentName,
                 </div>
               ) : view === 'linea' ? (
                 <div className="space-y-3">
-                  <div className="flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-surface-border px-3 py-2 text-xs text-ink-secondary">
-                    {structureReady ? (
-                      <>
-                        <span>Armá el macrociclo con sus mesociclos (título, notas, semanas, hitos) arriba de esta línea.</span>
-                        <Button type="button" size="sm" onClick={() => setCreatingMacro(true)}>
-                          <Plus className="h-3.5 w-3.5" /> Crear macrociclo
-                        </Button>
-                      </>
-                    ) : (
-                      <span>{STRUCTURE_SQL_HINT}</span>
-                    )}
-                  </div>
+                  {structureReady ? (
+                    <NewMacrocycleForm
+                      studentId={studentId}
+                      defaultStart={mondayOfYmd(today)}
+                      onCreated={(id) => {
+                        setMacroId(id)
+                        void reload()
+                      }}
+                    />
+                  ) : (
+                    <div className="rounded-xl border border-dashed border-surface-border px-3 py-2 text-xs text-ink-secondary">{STRUCTURE_SQL_HINT}</div>
+                  )}
                 <MacrocycleTimeline
                   weeks={timelineWeeks}
                   year={year}
