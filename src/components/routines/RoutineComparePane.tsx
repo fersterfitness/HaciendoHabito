@@ -15,6 +15,7 @@ import { loadCheckInPoints } from '@/lib/checkIn/loadPoints'
 import { formatStoredAnswer } from '@/lib/checkIn/questions'
 import type { CheckInResponsePoint } from '@/lib/checkIn/habitCharts'
 import { CheckinAverages } from '@/components/routines/CheckinAverages'
+import { CompareProgress } from '@/components/routines/CompareProgress'
 import { FACTORY_PROFILE, loadVolumeData, type VolumeData } from '@/lib/volume/volumeData'
 import { computeWeekVolume, VOLUME_STATUS_COLOR, type VolumeExerciseInput } from '@/lib/volume/trainingVolume'
 import { compareWeekVolume } from '@/lib/volume/compareVolume'
@@ -74,7 +75,8 @@ export function RoutineComparePane({
   className?: string
 }) {
   // Feedback nov3: además de la rutina (y lo que completó el alumno), comparar el volumen.
-  const [view, setView] = useState<'rutina' | 'volumen'>('rutina')
+  // Feedback 12/12 (10): también el progreso semana a semana (estrés, dolores, energía…).
+  const [view, setView] = useState<'rutina' | 'volumen' | 'progreso'>('rutina')
   const [options, setOptions] = useState<RoutineOption[] | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
   const [blocks, setBlocks] = useState<CompareBlock[] | null>(null)
@@ -246,21 +248,22 @@ export function RoutineComparePane({
         <IconButton label="Cerrar comparación" icon={<X className="h-4 w-4" />} onClick={onClose} className="-mr-1" />
       </div>
 
-      {currentBlocks && options && options.length > 0 ? (
+      {options && options.length > 0 ? (
         <div className="border-b border-surface-border px-4 py-2.5">
           <SegmentedV2
             size="sm"
             value={view}
             options={[
               { value: 'rutina', label: 'Rutina y lo que hizo' },
-              { value: 'volumen', label: 'Volumen' },
+              ...(currentBlocks ? [{ value: 'volumen' as const, label: 'Volumen' }] : []),
+              { value: 'progreso', label: 'Progreso por semana' },
             ]}
             onChange={(v) => setView(v)}
           />
         </div>
       ) : null}
 
-      {blocks && blocks.length > 1 ? (
+      {blocks && blocks.length > 1 && view !== 'progreso' ? (
         <div className="border-b border-surface-border px-4 py-2.5">
           <SegmentedV2
             size="sm"
@@ -282,6 +285,12 @@ export function RoutineComparePane({
           <p className="py-6 text-center text-body-sm text-ink-muted">El alumno no tiene otras rutinas para comparar.</p>
         ) : !block ? (
           <p className="py-6 text-center text-body-sm text-ink-muted">Esta rutina no tiene semanas cargadas.</p>
+        ) : view === 'progreso' && current ? (
+          <CompareProgress
+            studentId={studentId}
+            current={{ label: 'Esta rutina', start: currentStartDate, end: null }}
+            other={{ label: current.name, start: current.start_date, end: current.end_date }}
+          />
         ) : view === 'volumen' && currentBlocks && selected ? (
           <CompareVolume studentId={studentId} routineId={selected} weekIndex={week} weekLabel={block.name || `Semana ${week + 1}`} currentBlocks={currentBlocks} />
         ) : (

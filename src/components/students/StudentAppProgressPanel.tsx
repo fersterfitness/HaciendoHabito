@@ -91,7 +91,7 @@ const TONE_CLASS = {
 } as const
 
 /** Feedback nov27 (4b): como «Cómo llegás a entrenar, semana a semana» del link, pero con todas las semanas. */
-function WeekGrid({ weeks }: { weeks: ProgressBucket[] }) {
+export function WeekGrid({ weeks }: { weeks: ProgressBucket[] }) {
   const scroller = useRef<HTMLDivElement>(null)
   // Arranca mostrando las semanas más nuevas (a la derecha).
   useEffect(() => {
