@@ -34,6 +34,9 @@ export async function syncCheckInSideEffects(params: {
     .limit(1)
     .maybeSingle()
   if (!data?.id) return
+  // Feedback 12/12 (11): completada recién con el feedback final del alumno.
+  const { data: review } = await supabase.from('routine_month_reviews').select('id').eq('routine_id', data.id).maybeSingle()
+  if (!review) return
   await supabase.from('routines').update({ status: 'completada' }).eq('id', data.id)
 }
 

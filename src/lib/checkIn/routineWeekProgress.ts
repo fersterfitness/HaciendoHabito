@@ -178,6 +178,35 @@ export async function loadBlockCountsByRoutine(routineIds: string[]): Promise<Ma
   return counts
 }
 
+/**
+ * Feedback 12/12 (1): semanas terminadas de cada rutina. Una semana se marca cuando el alumno cerró como
+ * «terminado» todos sus días desde el link (index = semana 1..N, por orden).
+ */
+export async function loadDoneWeeksByRoutine(routineIds: string[]): Promise<Map<string, boolean[]>> {
+  const out = new Map<string, boolean[]>()
+  if (!routineIds.length) return out
+  const { data: blocks } = await supabase
+    .from('routine_blocks')
+    .select('id, routine_id, sort_order, days:routine_days(id)')
+    .in('routine_id', routineIds)
+  const rows = ((blocks ?? []) as { id: string; routine_id: string; sort_order: number; days: { id: string }[] | null }[]).sort(
+    (a, b) => a.sort_order - b.sort_order,
+  )
+  const dayIds = rows.flatMap((b) => (b.days ?? []).map((d) => d.id))
+  const done = new Set<string>()
+  for (let i = 0; i < dayIds.length; i += 200) {
+    const { data } = await supabase.from('routine_day_logs').select('routine_day_id, status').in('routine_day_id', dayIds.slice(i, i + 200))
+    for (const r of (data ?? []) as { routine_day_id: string; status: string | null }[]) if (r.status === 'done') done.add(r.routine_day_id)
+  }
+  for (const b of rows) {
+    const days = b.days ?? []
+    const list = out.get(b.routine_id) ?? []
+    list.push(days.length > 0 && days.every((d) => done.has(d.id)))
+    out.set(b.routine_id, list)
+  }
+  return out
+}
+
 export function weekStatusOrEmpty(map: Map<string, LatestWeekStatus>, studentId: string): LatestWeekStatus {
   return map.get(studentId) ?? EMPTY
 }

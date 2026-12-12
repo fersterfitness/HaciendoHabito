@@ -24,7 +24,7 @@ import { Spinner } from '@/components/ui/Spinner'
 import { cn, formatCurrency, formatDate } from '@/lib/utils'
 import { RoutineWeekSquares } from '@/components/checkIn/RoutineWeekSquares'
 import { loadLatestWeekStatusForStudent, type LatestWeekStatus } from '@/lib/checkIn/latestWeekStatus'
-import { loadBlockCountsByRoutine } from '@/lib/checkIn/routineWeekProgress'
+import { loadBlockCountsByRoutine, loadDoneWeeksByRoutine } from '@/lib/checkIn/routineWeekProgress'
 import { loadRmTestWeeksForStudent, markRmTestReminderRead } from '@/lib/checkIn/rmTestReminder'
 import { CicloTab } from './CicloTab'
 import { StudentRoutineNotesPanel } from '@/components/students/StudentRoutineNotesPanel'
@@ -415,7 +415,7 @@ export function StudentDetailView({
 
   // Semana de la rutina activa según el formulario semanal (no por fecha de vencimiento).
   const activeRoutineForWeek = routines.find((r) => r.status === 'activa' || r.status === 'por_vencer')
-  const [activeRoutineWeek, setActiveRoutineWeek] = useState<{ status: LatestWeekStatus; totalWeeks: number } | null>(null)
+  const [activeRoutineWeek, setActiveRoutineWeek] = useState<{ status: LatestWeekStatus; totalWeeks: number; doneWeeks?: boolean[] } | null>(null)
   useEffect(() => {
     if (!id || !activeRoutineForWeek) {
       setActiveRoutineWeek(null)
@@ -425,8 +425,10 @@ export function StudentDetailView({
     void Promise.all([
       loadLatestWeekStatusForStudent(id, activeRoutineForWeek.created_at),
       loadBlockCountsByRoutine([activeRoutineForWeek.id]),
-    ]).then(([status, counts]) => {
-      if (!cancelled) setActiveRoutineWeek({ status, totalWeeks: counts.get(activeRoutineForWeek.id) ?? 0 })
+      loadDoneWeeksByRoutine([activeRoutineForWeek.id]).catch(() => new Map<string, boolean[]>()),
+    ]).then(([status, counts, doneWeeks]) => {
+      if (!cancelled)
+        setActiveRoutineWeek({ status, totalWeeks: counts.get(activeRoutineForWeek.id) ?? 0, doneWeeks: doneWeeks.get(activeRoutineForWeek.id) })
     })
     return () => {
       cancelled = true
@@ -1164,6 +1166,7 @@ export function StudentDetailView({
                           currentWeek={weekSt?.weekNumber ?? null}
                           finished={!!weekSt?.finished}
                           lastWeek={!!weekSt?.lastWeek}
+                          doneWeeks={activeRoutineWeek?.doneWeeks}
                         />
                       </dd>
                     </div>

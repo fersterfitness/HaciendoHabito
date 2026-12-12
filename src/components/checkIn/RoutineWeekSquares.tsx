@@ -15,8 +15,9 @@ export function RoutineWeekSquares({
   currentWeek,
   finished,
   lastWeek = false,
+  doneWeeks,
   className,
-}: RoutineWeekSquaresProps) {
+}: RoutineWeekSquaresProps & { doneWeeks?: boolean[] }) {
   if (totalWeeks <= 0) {
     return <span className={cn('text-2xs text-ink-muted', className)}>—</span>
   }
@@ -38,7 +39,8 @@ export function RoutineWeekSquares({
     >
       {Array.from({ length: totalWeeks }, (_, i) => {
         const n = i + 1
-        const done = finished || (effectiveWeek != null && n <= effectiveWeek)
+        // También cuenta la semana en la que terminó todos los días desde el link (feedback 12/12).
+        const done = finished || (effectiveWeek != null && n <= effectiveWeek) || !!doneWeeks?.[i]
         const current = !finished && effectiveWeek === n
         return (
           <span

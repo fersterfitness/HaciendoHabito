@@ -37,7 +37,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { Popover } from '@/components/ui/Popover'
 import { cn, formatDate } from '@/lib/utils'
 import { RoutineWeekSquares } from '@/components/checkIn/RoutineWeekSquares'
-import { loadBlockCountsByRoutine, loadWeekStatusByOwner, weekStatusOrEmpty } from '@/lib/checkIn/routineWeekProgress'
+import { loadBlockCountsByRoutine, loadDoneWeeksByRoutine, loadWeekStatusByOwner, weekStatusOrEmpty } from '@/lib/checkIn/routineWeekProgress'
 import type { LatestWeekStatus } from '@/lib/checkIn/latestWeekStatus'
 import { tableRowEnterStyle } from '@/lib/tableRowEnterAnimation'
 import { StudentAvatarThumb } from '@/lib/studentAvatar'
@@ -422,6 +422,8 @@ export function RoutinesPage() {
   const renameInputRef = useRef<HTMLInputElement>(null)
   const [weekByStudent, setWeekByStudent] = useState<Map<string, LatestWeekStatus>>(() => new Map())
   const [blocksByRoutine, setBlocksByRoutine] = useState<Map<string, number>>(() => new Map())
+  /** Feedback 12/12 (1): semanas en las que el alumno terminó todos los días. */
+  const [doneWeeksByRoutine, setDoneWeeksByRoutine] = useState<Map<string, boolean[]>>(() => new Map())
 
   const [duplicateTarget, setDuplicateTarget] = useState<RoutineWithStudent | null>(null)
   const [students, setStudents] = useState<Student[]>([])
@@ -481,6 +483,11 @@ export function RoutinesPage() {
     void loadBlockCountsByRoutine(ids).then((map) => {
       if (!cancelled) setBlocksByRoutine(map)
     })
+    void loadDoneWeeksByRoutine(ids.filter((id) => routines.find((r) => r.id === id)?.student_id))
+      .then((map) => {
+        if (!cancelled) setDoneWeeksByRoutine(map)
+      })
+      .catch(() => undefined)
     return () => {
       cancelled = true
     }
@@ -819,6 +826,7 @@ export function RoutinesPage() {
                                     currentWeek={st.weekNumber}
                                     finished={st.finished}
                                     lastWeek={st.lastWeek}
+                                    doneWeeks={doneWeeksByRoutine.get(r.id)}
                                   />
                                 ) : null}
                               </div>
@@ -940,6 +948,7 @@ export function RoutinesPage() {
                                   currentWeek={st.weekNumber}
                                   finished={st.finished}
                                   lastWeek={st.lastWeek}
+                                  doneWeeks={doneWeeksByRoutine.get(r.id)}
                                 />
                               )
                             })()}
