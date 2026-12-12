@@ -49,7 +49,7 @@ describe('rutina compartida', () => {
     const d = exerciseDetails(
       ex({ weight_kg: 62.5, rpe: 8, rest_seconds: 90, tempo: '3-1-1', technical_notes: 'Bajar lento\n[[META]]{"restText":"2 min"}[[/META]]' }),
     )
-    expect(d.chips).toEqual(['62,5 kg', 'RPE 8', 'Descanso 1:30 min', 'Tempo 3-1-1'])
+    expect(d.chips).toEqual(['62,5 kg', 'RPE 8', 'Descanso 2 min', 'Tempo 3-1-1'])
     expect(d.notes).toBe('Bajar lento')
     expect(exerciseDetails(ex({ percent_rm: 75, rir: 2 })).chips).toEqual(['75% RM', 'RIR 2'])
   })

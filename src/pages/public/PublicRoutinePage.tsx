@@ -1,11 +1,12 @@
-import { Fragment, type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { type ButtonHTMLAttributes, Fragment, type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { format } from 'date-fns'
 import { es } from 'date-fns/locale'
-import { CalendarHeart, Check, ChevronDown, ChevronLeft, Lock, Dumbbell, Flame, LifeBuoy, Link2, MessageCircle, Pin, Play, TrendingUp } from 'lucide-react'
+import { CalendarHeart, Check, ChevronDown, ChevronLeft, Lock, Dumbbell, Droplet, Flame, LifeBuoy, Link2, MessageCircle, Pin, Play, Timer, TrendingUp } from 'lucide-react'
 import {
   currentBlockIndex,
   exerciseDetails,
+  exerciseRestSeconds,
   fetchSharedPastRoutine,
   fetchSharedRoutine,
   fetchSharedRoutineEnabled,
@@ -703,6 +704,7 @@ export function PublicRoutinePage() {
                 <MessageCircle size={20} strokeWidth={1.8} aria-hidden />
               </a>
             ) : null}
+            <ViewSizeButton />
           </header>
 
           <div className="hhr-hero hhr-hero-brand hhr-pane hhr-pane-entrenar">
@@ -712,9 +714,9 @@ export function PublicRoutinePage() {
             </div>
             <span className="hhr-hero-logo" aria-hidden><BrandMark /></span>
             <h2 className="hhr-hero-heading">Todo empieza cuando estás <span>haciéndolo hábito</span></h2>
-            <button type="button" className="hhr-start" onClick={() => trainRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+            <HhrButton className="hhr-start" onClick={() => trainRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
               <Play size={13} fill="currentColor" aria-hidden /> A entrenar
-            </button>
+            </HhrButton>
           </div>
           <section className="hhr-overview hhr-pane hhr-pane-progreso" aria-label="Tu progreso semanal">
             <div className="hhr-hero-mid">
@@ -1214,8 +1216,17 @@ function ExerciseCard({
   const tags = [main, chips[0]].filter(Boolean) as string[]
   // Descanso: arranca al tildar una serie, con el tiempo que puso el entrenador.
   const [restUntil, setRestUntil] = useState<number | null>(null)
-  const rest = ex.rest_seconds && ex.rest_seconds > 0 ? ex.rest_seconds : 0
+  const rest = exerciseRestSeconds(ex)
   const endRest = useCallback(() => setRestUntil(null), [])
+  const restChip = chips.slice(1).find((c) => c.startsWith('Descanso '))
+  const otherChips = chips.slice(1).filter((c) => c !== restChip)
+  // Feedback 12/12 (13): cada 3 ejercicios terminados, recordatorio de tomar agua.
+  const [water, setWater] = useState(false)
+  useEffect(() => {
+    if (!water) return
+    const t = setTimeout(() => setWater(false), 12000)
+    return () => clearTimeout(t)
+  }, [water])
   return (
     <article id={`hhr-card-${ex.id}`} className={`hhr-ex${flat ? ' is-flat' : ' hhr-card'}${complete ? ' is-done' : ''}${open ? ' is-open' : ''}`}>
       <button type="button" className="hhr-ex-head" aria-expanded={open} aria-controls={panelId} onClick={onToggle}>
@@ -1240,6 +1251,7 @@ function ExerciseCard({
               ))}
             </span>
           ) : null}
+          {!open && notes ? <span className="hhr-ex-hint">Tiene notas · tocá para ver los detalles</span> : null}
           {selfNote ? (
             <span className="hhr-ex-mynote">
               <Pin size={11} strokeWidth={2.4} aria-hidden /> {selfNote}
@@ -1273,11 +1285,24 @@ function ExerciseCard({
       {open ? (
         <div className="hhr-ex-panel" id={panelId}>
           <span className="hhr-register-title">Ejercicio {String(n).padStart(2, '0')} · Registro de series</span>
-          {chips.length > 1 || notes || ex.video_url ? (
+          {restChip || rest ? (
+            <div className="hhr-restbar">
+              <span>
+                <small>Descanso</small>
+                <b>{restChip ? restChip.slice('Descanso '.length) : clockLabel(rest)}</b>
+              </span>
+              {rest && !readOnly ? (
+                <HhrButton onClick={() => setRestUntil(restUntil ? null : Date.now() + rest * 1000)}>
+                  <Timer size={16} strokeWidth={2.2} aria-hidden /> {restUntil ? 'Cortar' : `Contar ${clockLabel(rest)}`}
+                </HhrButton>
+              ) : null}
+            </div>
+          ) : null}
+          {otherChips.length || notes || ex.video_url ? (
             <div className="hhr-ex-extra">
-              {chips.length > 1 ? (
+              {otherChips.length ? (
                 <ul className="hhr-chips">
-                  {chips.slice(1).map((c) => (
+                  {otherChips.map((c) => (
                     <li key={c}>{c}</li>
                   ))}
                 </ul>
@@ -1306,14 +1331,20 @@ function ExerciseCard({
             onCompleted={() => {
               buzz(30)
               if (rest) setRestUntil(Date.now() + rest * 1000)
+              if (done + 1 >= sets && n % 3 === 0) setWater(true)
             }}
           />
           {feedback ? <ExerciseFeedbackBox token={token} exerciseId={ex.id} value={feedback} proLabel={proLabel} onSaved={onFeedbackSaved} /> : null}
           </fieldset>
+          {water ? (
+            <div className="hhr-water" role="status">
+              <Droplet size={18} strokeWidth={2.2} aria-hidden /> Llevás {n} ejercicios: tomá un poco de agua.
+            </div>
+          ) : null}
           {foot ? (
           <div className="hhr-ex-foot">
             {restUntil ? <RestTimer until={restUntil} total={rest} onDone={endRest} /> : null}
-            <button type="button" className="hhr-next" onClick={next ? next.go : onToggle}>
+            <HhrButton className="hhr-next" onClick={next ? next.go : onToggle}>
               {next ? (
                 <>
                   <span>Siguiente</span>
@@ -1323,7 +1354,7 @@ function ExerciseCard({
                 <b>Volver a la lista</b>
               )}
               <ChevronDown size={18} strokeWidth={2} aria-hidden />
-            </button>
+            </HhrButton>
           </div>
           ) : restUntil ? (
             <RestTimer until={restUntil} total={rest} onDone={endRest} />
@@ -1701,10 +1732,63 @@ function useLightPage() {
   }, [])
 }
 
+/**
+ * Feedback 12/12 (14): tamaño de la vista que elige el alumno (se guarda en su celular). En pantallas chicas
+ * puede achicarla para que entre todo, o agrandarla para leer mejor.
+ */
+type ViewSize = 'normal' | 'grande' | 'compacta'
+const VIEW_SIZE_KEY = 'hh-rutina-vista'
+const VIEW_ZOOM: Record<ViewSize, number> = { normal: 1, grande: 1.12, compacta: 0.9 }
+const VIEW_NEXT: Record<ViewSize, ViewSize> = { normal: 'grande', grande: 'compacta', compacta: 'normal' }
+const VIEW_LABEL: Record<ViewSize, string> = { normal: 'Vista normal', grande: 'Vista grande', compacta: 'Vista compacta' }
+
+function readViewSize(): ViewSize {
+  try {
+    const v = localStorage.getItem(VIEW_SIZE_KEY)
+    return v === 'grande' || v === 'compacta' ? v : 'normal'
+  } catch {
+    return 'normal'
+  }
+}
+
+function useViewSize(): [ViewSize, () => void] {
+  const [size, setSize] = useState<ViewSize>(readViewSize)
+  useEffect(() => {
+    const on = () => setSize(readViewSize())
+    window.addEventListener('hh-rutina-vista', on)
+    return () => window.removeEventListener('hh-rutina-vista', on)
+  }, [])
+  const cycle = useCallback(() => {
+    try {
+      localStorage.setItem(VIEW_SIZE_KEY, VIEW_NEXT[readViewSize()])
+    } catch {
+      // Sin almacenamiento: queda como está.
+    }
+    window.dispatchEvent(new Event('hh-rutina-vista'))
+  }, [])
+  return [size, cycle]
+}
+
+/** Botón de la app del alumno (estilos propios de public-routine.css). */
+function HhrButton(props: ButtonHTMLAttributes<HTMLButtonElement>) {
+  return <button type="button" {...props} />
+}
+
+function ViewSizeButton() {
+  const [size, cycle] = useViewSize()
+  return (
+    <HhrButton className="hhr-round-btn hhr-view-btn" onClick={cycle} aria-label={`${VIEW_LABEL[size]}. Tocá para cambiar el tamaño`} title={VIEW_LABEL[size]}>
+      <span aria-hidden>Aa</span>
+      {size !== 'normal' ? <small aria-hidden>{size === 'grande' ? '+' : '−'}</small> : null}
+    </HhrButton>
+  )
+}
+
 function Shell({ children }: { children: ReactNode }) {
+  const [size] = useViewSize()
   return (
     <div className="hhr">
-      <div className="hhr-inner">{children}</div>
+      <div className="hhr-inner" style={size === 'normal' ? undefined : { zoom: VIEW_ZOOM[size] }}>{children}</div>
     </div>
   )
 }

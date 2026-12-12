@@ -905,3 +905,15 @@
 .hhr .hhr-circuit { background: var(--brand-soft); box-shadow: inset 0 0 0 1.5px rgba(255, 90, 10, .45); }
 .hhr .hhr-circuit-tag, .hhr .hhr-circuit-plus { background: var(--brand); color: #fff; }
 .hhr .hhr-circuit-label { color: var(--brand-ink); }
+
+/* Feedback 12/12 (3, 4, 12, 13): descanso grande con cuenta regresiva, notas más legibles, aviso de detalles y agua. */
+.hhr .hhr-restbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 16px; background: var(--brand-soft); }
+.hhr .hhr-restbar > span { display: grid; gap: 2px; min-width: 0; }
+.hhr .hhr-restbar small { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--brand-ink); }
+.hhr .hhr-restbar b { font-size: 22px; font-weight: 800; letter-spacing: -.01em; color: var(--ink); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.hhr .hhr-restbar button { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; border: 0; border-radius: 999px; padding: 10px 14px; font-size: 14px; font-weight: 700; color: #fff; background: var(--brand); }
+.hhr .hhr-ex-panel .hhr-notes { font-size: 15.5px; line-height: 1.55; color: var(--ink); }
+.hhr .hhr-ex-hint { display: block; margin-top: 2px; font-size: 12px; font-weight: 700; color: var(--brand-ink); }
+.hhr .hhr-water { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-radius: 16px; font-size: 14.5px; font-weight: 700; color: #7dd3fc; background: rgba(14, 165, 233, .14); }
+.hhr .hhr-view-btn { position: relative; border: 0; font-size: 15px; font-weight: 800; letter-spacing: -.02em; }
+.hhr .hhr-view-btn small { position: absolute; top: 6px; right: 8px; font-size: 13px; font-weight: 800; color: var(--brand-ink); }

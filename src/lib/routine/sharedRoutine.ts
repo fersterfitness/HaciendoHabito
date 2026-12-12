@@ -1,6 +1,7 @@
 import { supabase } from '@/lib/supabase'
 import { supabasePublic } from '@/lib/supabasePublic'
 import { formatSeriesPlanLine, parseExerciseMeta, plannedWeightText } from '@/lib/routine/exerciseMeta'
+import { parseRestToSeconds } from '@/lib/routine/restTime'
 
 /** Ejercicio tal como lo devuelve `get_shared_routine` (sin notas privadas del entrenador). */
 export interface SharedRoutineExercise {
@@ -321,10 +322,19 @@ export function exerciseDetails(ex: SharedRoutineExercise): { chips: string[]; s
   else if (meta.percent1rm?.trim()) chips.push(`${meta.percent1rm.trim().replace(/%$/, '')}% RM`)
   const effort = ex.rpe != null ? `RPE ${fmtNum(ex.rpe)}` : ex.rir != null ? `RIR ${fmtNum(ex.rir)}` : effortLabel(meta.rpeText)
   if (effort) chips.push(effort)
-  const rest = restText(ex.rest_seconds) ?? (meta.restText?.trim() || null)
+  // Lo que escribió el entrenador («2-3´») manda; los segundos guardados a veces se leyeron mal (feedback 12/12).
+  const rest = meta.restText?.trim() || restText(ex.rest_seconds)
   if (rest) chips.push(`Descanso ${rest}`)
   if (ex.tempo?.trim()) chips.push(`Tempo ${ex.tempo.trim()}`)
   return { chips, seriesPlan: formatSeriesPlanLine(meta.seriesPlan), notes: userNotes.trim() }
+}
+
+/** Segundos de descanso para el cronómetro: del texto del entrenador; si no hay, lo guardado. */
+export function exerciseRestSeconds(ex: Pick<SharedRoutineExercise, 'technical_notes' | 'rest_seconds'>): number {
+  const { meta } = parseExerciseMeta(ex.technical_notes)
+  const fromText = meta.restText?.trim() ? parseRestToSeconds(meta.restText) : null
+  const s = fromText ?? ex.rest_seconds ?? 0
+  return s > 0 ? s : 0
 }
 
 /** Semana que corresponde a hoy: la que contiene la fecha; antes de empezar, la primera; después, la última. */

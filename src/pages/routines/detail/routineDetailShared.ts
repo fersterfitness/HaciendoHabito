@@ -35,18 +35,7 @@ export const WARMUP_PRESETS = [
   },
 ]
 
-export function parseRestToSeconds(value: string): number | null {
-  const v = value.trim().toLowerCase()
-  if (!v) return null
-  if (/^\d+$/.test(v)) return Number(v)
-  const minMatch = v.match(/^(\d+(?:[.,]\d+)?)\s*(m|min|')$/)
-  if (minMatch) return Math.round(Number(minMatch[1].replace(',', '.')) * 60)
-  const secMatch = v.match(/^(\d+(?:[.,]\d+)?)\s*(s|seg|sec|''|")$/)
-  if (secMatch) return Math.round(Number(secMatch[1].replace(',', '.')))
-  const mmssMatch = v.match(/^(\d{1,2}):(\d{1,2})$/)
-  if (mmssMatch) return Number(mmssMatch[1]) * 60 + Number(mmssMatch[2])
-  return null
-}
+export { parseRestToSeconds } from '@/lib/routine/restTime'
 
 export function parseRpeToNumber(value: string): number | null {
   const v = value.trim().replace(',', '.')
