@@ -14,6 +14,7 @@ import {
 } from '@/lib/volume/trainingVolume'
 import { toDailyMetrics, type DailyMetric, type RawDayLog, type RoutineSpan } from './metrics'
 import type { SetLog } from './strength'
+import type { DashHabit, HabitLogLite } from './habits'
 
 /**
  * Dashboard por alumno (etapa 1): solo lectura de lo que ya existe. No crea tablas ni cambia datos,
@@ -355,4 +356,35 @@ export async function loadClosing(ownerId: string, studentId: string, routineId:
     pdfs: (pdfs.data ?? []) as ClosingData['pdfs'],
     coachNotes: (notes.data ?? []) as ClosingData['coachNotes'],
   }
+}
+
+// ─── Hábitos (Bienestar) ────────────────────────────────────────────────────
+
+export interface HabitsData {
+  habits: DashHabit[]
+  logs: HabitLogLite[]
+}
+
+/** Hábitos asignados al alumno (y los que marcó aunque ya no los tenga) con sus registros del último año. */
+export async function loadHabits(studentId: string, today: string): Promise<HabitsData> {
+  const from = `${Number(today.slice(0, 4)) - 1}${today.slice(4)}`
+  const [selRes, logRes] = await Promise.all([
+    supabase.from('student_habit_selections').select('habit_id, created_at').eq('student_id', studentId),
+    supabase.from('habit_logs').select('habit_id, log_date').eq('student_id', studentId).gte('log_date', from).lte('log_date', today).range(0, 9999),
+  ])
+  const sels = (selRes.data ?? []) as { habit_id: string; created_at: string | null }[]
+  const logs = ((logRes.data ?? []) as { habit_id: string; log_date: string }[]).map((l) => ({ habitId: l.habit_id, date: l.log_date }))
+  const ids = [...new Set([...sels.map((s) => s.habit_id), ...logs.map((l) => l.habitId)])]
+  if (!ids.length) return { habits: [], logs: [] }
+  const { data } = await supabase.from('habits').select('id, name, sort_order').in('id', ids).order('sort_order')
+  const since = new Map(sels.map((s) => [s.habit_id, s.created_at?.slice(0, 10) ?? null]))
+  const firstLog = new Map<string, string>()
+  for (const l of logs) if (!firstLog.has(l.habitId) || l.date < firstLog.get(l.habitId)!) firstLog.set(l.habitId, l.date)
+  const habits = ((data ?? []) as { id: string; name: string }[]).map((h) => {
+    // Si marcó días antes de la fecha de asignación (se reasignó), cuenta desde el primer registro.
+    const s = since.get(h.id) ?? null
+    const f = firstLog.get(h.id) ?? null
+    return { id: h.id, name: h.name.trim() || 'Hábito', since: s && f && f < s ? f : s, assigned: since.has(h.id) }
+  })
+  return { habits, logs }
 }

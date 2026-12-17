@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { ChartLegend, ChartTooltip, chartAxis, chartCursor, chartGrid } from '@/components/charts/chartKit'
 import { cn } from '@/lib/utils'
@@ -95,4 +95,18 @@ export function MetricLines({
 
 export function LightDot({ light, className }: { light: Light; className?: string }) {
   return <span aria-hidden className={cn('inline-block h-2.5 w-2.5 shrink-0 rounded-full', LIGHT_DOT[light], className)} />
+}
+
+/** Contenedor con scroll horizontal que arranca mostrando el final (los días más recientes). */
+export function ScrollToEnd({ children, className }: { children: ReactNode; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (el) el.scrollLeft = el.scrollWidth
+  }, [])
+  return (
+    <div ref={ref} className={cn('overflow-x-auto', className)}>
+      {children}
+    </div>
+  )
 }

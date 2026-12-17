@@ -16,7 +16,7 @@ Rama: `feature/dashboard-alumno` (sin mergear a main).
 - [x] Bienestar: indicadores, variables por separado o índice combinado (pesos editables), mapa de calor de 14 días, zonas de dolor con racha y ejercicios de esos días, ciclo y rendimiento (con RM estimado relativo por fase), otros.
 - [x] Fuerza y volumen: mapa muscular por semana, series por músculo semana a semana con la franja de rango, RM estimado (Epley) contra el último test con banda de ±5 % y aviso sostenido, carga por ejercicio.
 - [x] Cuerpo y nutrición, Línea de tiempo (con filtros por tipo) y Notas y cierre (promedios contra la rutina anterior, feedback final, PDF enviados, sugerencias, notas).
-- [x] Lógica con tests en `src/lib/studentDashboard/` (15 tests).
+- [x] Lógica con tests en `src/lib/studentDashboard/` (20 tests).
 
 ## Probado
 
@@ -30,7 +30,7 @@ Rama: `feature/dashboard-alumno` (sin mergear a main).
 ## Pendiente de la etapa 1
 
 - [ ] Semáforo también en la lista de alumnos (punto de color al lado del nombre). Carga liviana para todos los alumnos.
-- [ ] Hábitos en Bienestar (`habits`, `habit_logs`, `student_habit_selections`).
+- [x] Hábitos en Bienestar (`habits`, `habit_logs`, `student_habit_selections`): cumplimiento por hábito en el período contra el anterior, cuadrícula de 14 días y cruce con el chequeo diario (días con la mitad de los hábitos o más contra el resto, mínimo 2 días de cada lado). Cuenta desde que tiene el hábito asignado y nunca días futuros. Los hábitos que ya no tiene asignados no cuentan en el cumplimiento: aparecen aparte con su último registro. Lógica con tests en `habits.ts`.
 - [ ] Duración del entrenamiento: SQL con `routine_day_logs.duration_min` (smallint, opcional) y el campo al cerrar el día en la app del alumno (toca una pantalla existente: confirmar con el entrenador).
 - [ ] Auditoría: empezar a registrar en `audit_logs` cambios de rutinas, pagos y notas (SQL con triggers). Confirmar copias de seguridad en Supabase. No borrar `income_backup_20261119`.
 - [ ] Revisar `VITE_PUBLIC_INTAKE_SECRET`: por el prefijo `VITE_` queda visible en el navegador.

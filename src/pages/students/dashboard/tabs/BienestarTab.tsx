@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { ChartLegend, ChartTooltip, chartAxis, chartBarCursor, chartGrid } from '@/components/charts/chartKit'
 import { SegmentedV2 } from '@/components/v2/ui'
@@ -21,9 +22,11 @@ import {
   type ReadinessWeights,
 } from '@/lib/studentDashboard/metrics'
 import { epley } from '@/lib/studentDashboard/strength'
+import { habitCompliance, habitCross, habitGrid, overallCompliance } from '@/lib/studentDashboard/habits'
+import { loadHabits } from '@/lib/studentDashboard/load'
 import { cn } from '@/lib/utils'
 import type { DashCtx } from '../dashContext'
-import { Empty, KpiTile, MetricLines, Panel } from '../dashUi'
+import { Empty, KpiTile, MetricLines, Panel, ScrollToEnd } from '../dashUi'
 import { METRIC_COLOR } from '../dashColors'
 import { StressPainChart } from './ResumenTab'
 
@@ -83,6 +86,8 @@ export function BienestarTab({ ctx }: { ctx: DashCtx }) {
       </Panel>
 
       <Heatmap ctx={ctx} />
+
+      <Habits ctx={ctx} />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <PainZones ctx={ctx} />
@@ -177,11 +182,11 @@ function Heatmap({ ctx }: { ctx: DashCtx }) {
   const cells = heatmap(ctx.core.days, ctx.today, HEAT)
   return (
     <Panel title="Mapa de calor de los últimos 14 días" sub="Más intenso = valor más alto. Borde punteado: no cargó datos ese día.">
-      <div className="overflow-x-auto">
+      <ScrollToEnd>
         <table className="w-full min-w-[34rem] border-separate border-spacing-1 text-3xs">
           <thead>
             <tr>
-              <th />
+              <th className="sticky left-0 z-10 bg-surface-card" />
               {cells.map((c) => (
                 <th key={c.date} className="font-normal text-ink-muted">
                   {fmtDay(c.date)}
@@ -192,7 +197,7 @@ function Heatmap({ ctx }: { ctx: DashCtx }) {
           <tbody>
             {HEAT.map((k) => (
               <tr key={k}>
-                <th className="pr-2 text-left text-xs font-normal text-ink-secondary">{METRIC_LABEL[k]}</th>
+                <th className="sticky left-0 z-10 bg-surface-card pr-2 text-left text-xs font-normal text-ink-secondary">{METRIC_LABEL[k]}</th>
                 {cells.map((c) => {
                   const v = c.values[k]
                   return (
@@ -208,6 +213,112 @@ function Heatmap({ ctx }: { ctx: DashCtx }) {
             ))}
           </tbody>
         </table>
+      </ScrollToEnd>
+    </Panel>
+  )
+}
+
+const CROSS_KEYS: MetricKey[] = ['stress', 'energy', 'sleep', 'soreness', 'effort']
+
+/** Hábitos asignados: cumplimiento del período, últimos 14 días y cruce con el chequeo diario. */
+function Habits({ ctx }: { ctx: DashCtx }) {
+  const q = useQuery({ queryKey: ['dash-habits', ctx.studentId, ctx.today], queryFn: () => loadHabits(ctx.studentId, ctx.today) })
+  const data = q.data
+  // Los que ya no tiene no cuentan en el cumplimiento: no se sabe desde cuándo dejó de tenerlos.
+  const habits = useMemo(() => (data?.habits ?? []).filter((h) => h.assigned !== false), [data])
+  const former = useMemo(
+    () =>
+      (data?.habits ?? [])
+        .filter((h) => h.assigned === false)
+        .map((h) => ({ name: h.name, last: data!.logs.filter((l) => l.habitId === h.id).reduce((a, l) => (l.date > a ? l.date : a), '') })),
+    [data],
+  )
+  const logs = useMemo(() => data?.logs ?? [], [data])
+  const rows = useMemo(() => (ctx.win ? habitCompliance(habits, logs, ctx.win.from, ctx.win.to, ctx.today) : []), [habits, logs, ctx.win, ctx.today])
+  const prevRows = useMemo(() => (ctx.prevWin ? habitCompliance(habits, logs, ctx.prevWin.from, ctx.prevWin.to, ctx.today) : []), [habits, logs, ctx.prevWin, ctx.today])
+  const grid = useMemo(() => habitGrid(habits, logs, ctx.today), [habits, logs, ctx.today])
+  const cross = useMemo(() => habitCross(ctx.cur, habits, logs, CROSS_KEYS), [habits, logs, ctx.cur])
+
+  if (q.isLoading) return <Panel title="Hábitos"><Empty>Cargando…</Empty></Panel>
+  if (!habits.length) return <Panel title="Hábitos"><Empty>El alumno no tiene hábitos asignados.</Empty></Panel>
+  const total = overallCompliance(rows)
+  const prevTotal = overallCompliance(prevRows)
+  return (
+    <Panel
+      title="Hábitos"
+      sub={`${ctx.win?.label ? ctx.win.label.charAt(0).toUpperCase() + ctx.win.label.slice(1) : ''} · cumplimiento ${total == null ? 'sin datos' : `${total} %`}${prevTotal != null && total != null ? ` (antes ${prevTotal} %)` : ''}`}
+    >
+      <div className="grid gap-5">
+        <ul className="grid gap-x-8 gap-y-2 lg:grid-cols-2">
+          {rows.map((r) => (
+            <li key={r.habit.id} className="grid grid-cols-[minmax(0,1fr)_5.5rem] items-center gap-x-3 gap-y-1 text-xs">
+              <span className="truncate text-ink-primary">{r.habit.name}</span>
+              <span className="text-right tabular-nums text-ink-muted">{r.pct == null ? 'no cuenta' : `${r.pct} % · ${r.done}/${r.days}`}</span>
+              <span className="col-span-2 h-1.5 rounded-full bg-surface-elevated">
+                <span className="block h-full rounded-full" style={{ width: `${r.pct ?? 0}%`, background: METRIC_COLOR.recovery }} />
+              </span>
+            </li>
+          ))}
+        </ul>
+        <ScrollToEnd>
+          <table className="w-full min-w-[34rem] border-separate border-spacing-1 text-3xs">
+            <thead>
+              <tr>
+                <th className="sticky left-0 z-10 bg-surface-card" />
+                {grid.map((g) => (
+                  <th key={g.date} className="font-normal text-ink-muted">
+                    {fmtDay(g.date)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {habits.map((h) => (
+                <tr key={h.id}>
+                  <th className="sticky left-0 z-10 max-w-[6.5rem] truncate bg-surface-card pr-2 text-left text-xs font-normal text-ink-secondary sm:max-w-[10rem]">{h.name}</th>
+                  {grid.map((g) => {
+                    const v = g.done[h.id]
+                    return (
+                      <td key={g.date} title={v == null ? 'Todavía no lo tenía' : v ? 'Hecho' : 'No marcado'}>
+                        <div
+                          className={cn('h-5 rounded-md', v == null ? 'bg-transparent' : v ? '' : 'border border-dashed border-surface-border')}
+                          style={v ? { background: METRIC_COLOR.recovery } : undefined}
+                        />
+                      </td>
+                    )
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </ScrollToEnd>
+      </div>
+      {former.length ? (
+        <p className="mt-2 text-3xs text-ink-muted">
+          Ya no asignados: {former.map((f) => `${f.name}${f.last ? ` (último registro ${fmtDay(f.last)})` : ''}`).join(' · ')}
+        </p>
+      ) : null}
+      <div className="mt-4 border-t border-surface-border pt-3">
+        <p className="text-xs font-medium text-ink-secondary">Cruce con el chequeo diario</p>
+        {cross ? (
+          <>
+            <p className="mt-0.5 text-3xs text-ink-muted">
+              Promedios en los días que cumplió la mitad de sus hábitos o más ({cross.good}) contra el resto ({cross.bad}). Muestra una relación, no una causa.
+            </p>
+            <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-5">
+              {cross.rows.map((r) => (
+                <div key={r.key} className="rounded-lg bg-surface-elevated/60 px-2.5 py-2 text-xs">
+                  <p className="text-ink-muted">{METRIC_LABEL[r.key]}</p>
+                  <p className="tabular-nums text-ink-primary">
+                    {fmt1(r.withHabits)} <span className="text-ink-muted">contra {fmt1(r.without)}</span>
+                  </p>
+                </div>
+              ))}
+            </div>
+          </>
+        ) : (
+          <p className="mt-0.5 text-3xs text-ink-muted">Hacen falta al menos 2 días con chequeo de cada lado en este período para comparar.</p>
+        )}
       </div>
     </Panel>
   )
