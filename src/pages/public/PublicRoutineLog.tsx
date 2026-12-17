@@ -24,6 +24,8 @@ import { saveSharedCyclePill, saveSharedCycleStart } from '@/lib/routine/student
 import {
   BORG_LABELS,
   hasCheckin,
+  parseMinutes,
+  saveSharedDayDuration,
   saveSharedDayStatus,
   sendSharedRoutineNotice,
   type RoutineNoticeKind,
@@ -401,6 +403,7 @@ export function DayCloseCard({
   const [mode, setMode] = useState<'idle' | 'done' | 'missed'>('idle')
   const [effort, setEffort] = useState<number | null>(log.effort)
   const [reason, setReason] = useState(log.missed_reason)
+  const [minutes, setMinutes] = useState(log.duration_min ? String(log.duration_min) : '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -409,11 +412,23 @@ export function DayCloseCard({
     setError('')
     try {
       await saveSharedDayStatus(token, dayId, { status, reason: reason.trim(), effort, date: today })
+      // Los minutos son opcionales y van aparte: si no se guardan, el día queda cerrado igual.
+      const mins = status === 'done' ? parseMinutes(minutes) : null
+      let savedMins: number | null = null
+      if (mins != null) {
+        try {
+          await saveSharedDayDuration(token, dayId, mins)
+          savedMins = mins
+        } catch {
+          /* sin la migración o con un error: no se pierde el cierre */
+        }
+      }
       onSaved(dayId, {
         status,
         status_date: status ? today : null,
         missed_reason: status === 'missed' ? reason.trim() : '',
         effort: status === 'done' ? effort : null,
+        duration_min: savedMins,
       })
       setMode('idle')
     } catch (e) {
@@ -438,7 +453,7 @@ export function DayCloseCard({
           <span>
             {done
               ? log.effort
-                ? `Esfuerzo ${log.effort}/10 · ${BORG_LABELS[log.effort]}`
+                ? `Esfuerzo ${log.effort}/10 · ${BORG_LABELS[log.effort]}${log.duration_min ? ` · ${log.duration_min} min` : ''}`
                 : 'Sin esfuerzo anotado'
               : log.missed_reason || 'Sin motivo anotado'}
           </span>
@@ -455,12 +470,25 @@ export function DayCloseCard({
       <section className="hhr-card hhr-close-form" aria-label="Terminar el entrenamiento">
         <b>¿Qué tan exigente fue el entrenamiento de hoy?</b>
         <BorgScale value={effort} onChange={setEffort} />
+        <label className="hhr-field">
+          <b>¿Cuántos minutos entrenaste? (opcional)</b>
+          <input
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={600}
+            value={minutes}
+            placeholder="Por ejemplo: 60"
+            onChange={(e) => setMinutes(e.target.value)}
+          />
+        </label>
+        {minutes.trim() && parseMinutes(minutes) == null ? <p className="hhr-save is-warn">Poné un número de minutos entre 1 y 600, o dejalo vacío.</p> : null}
         {!allSetsDone ? <p className="hhr-save">Te quedaron series sin marcar. Podés terminar igual.</p> : null}
         {/* Feedback nov27: sin elegir el esfuerzo no se puede terminar; que se entienda por qué. */}
         {effort == null ? <p className="hhr-save is-warn">Elegí un número del 1 al 10 para poder terminar.</p> : null}
         {error ? <p className="hhr-save is-error">{error}</p> : null}
         <div className="hhr-log-actions">
-          <button type="button" className="hhr-cta" disabled={busy || effort == null} onClick={() => void save('done')}>
+          <button type="button" className="hhr-cta" disabled={busy || effort == null || (!!minutes.trim() && parseMinutes(minutes) == null)} onClick={() => void save('done')}>
             {busy ? 'Guardando…' : 'Guardar y terminar'}
           </button>
           <button type="button" className="hhr-link" onClick={() => setMode('idle')}>

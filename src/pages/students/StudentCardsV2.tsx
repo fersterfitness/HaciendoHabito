@@ -8,6 +8,8 @@ import { upcomingPaymentLabel, type StudentPaymentRow } from '@/lib/finance/stud
 import { TONE_TINT, type Tone } from '@/components/v2/ui'
 import { cn } from '@/lib/utils'
 import type { Student, StudentPlanAssignment } from '@/types/database'
+import { LIGHT_LABEL, type TrafficResult } from '@/lib/studentDashboard/trafficLight'
+import { LightDot } from './dashboard/dashUi'
 
 /** `tone` solo cuando hay algo para resolver; lo normal va sin color para que lo urgente se vea. */
 type Tile = { tone: Tone | null; value: string; hint: string }
@@ -65,6 +67,7 @@ export function StudentCardsV2({
   rmTestDueIds,
   currentPlanByStudent,
   paymentByStudent,
+  lightByStudent,
 }: {
   students: Student[]
   selectedStudentId: string | null
@@ -77,6 +80,8 @@ export function StudentCardsV2({
   currentPlanByStudent: Record<string, StudentPlanAssignment>
   /** Cobro del mes de cada alumno, de Finanzas. */
   paymentByStudent?: Map<string, StudentPaymentRow>
+  /** Semáforo del dashboard por alumno (etapa 1); sin esto no se muestra. */
+  lightByStudent?: Map<string, TrafficResult>
 }) {
   return (
     <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -84,6 +89,7 @@ export function StudentCardsV2({
         const routine = routineTile(activeRoutineStudentIds.has(s.id), weeksByStudent.get(s.id) ?? 0, weekStatusOrEmpty(weekByStudent, s.id))
         const plan = planTile(currentPlanByStudent[s.id], paymentByStudent?.get(s.id))
         const active = s.status === 'activo'
+        const light = lightByStudent?.get(s.id)
         return (
           <li
             key={s.id}
@@ -95,7 +101,15 @@ export function StudentCardsV2({
             <div className="flex items-center gap-3">
               <StudentAvatar studentId={s.id} fullName={s.full_name} avatarPath={s.avatar_path ?? null} size="md2" stopRowNavigation onPathChange={() => onAvatarUpdated()} />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-base font-semibold leading-snug text-ink-primary">{s.full_name}</p>
+                <p className="flex min-w-0 items-center gap-2 text-base font-semibold leading-snug text-ink-primary">
+                  {light ? (
+                    <span className="inline-flex shrink-0" title={`Semáforo: ${LIGHT_LABEL[light.light]} · ${light.summary}`}>
+                      <LightDot light={light.light} />
+                      <span className="sr-only">{`Semáforo ${LIGHT_LABEL[light.light]}: ${light.summary}`}</span>
+                    </span>
+                  ) : null}
+                  <span className="truncate">{s.full_name}</span>
+                </p>
                 <p className="truncate text-xs text-ink-muted">{s.email || s.phone || 'Sin contacto cargado'}</p>
               </div>
               {/* «Activo» es lo normal: la etiqueta aparece solo cuando no lo está. */}

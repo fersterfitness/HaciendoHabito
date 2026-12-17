@@ -43,6 +43,8 @@ export interface DayLog {
   nutrition_issue_note?: string
   steps_avg?: string | null
   cycle_answer?: string | null
+  /** Minutos que entrenó (20261217120000_duracion_entrenamiento.sql). Opcional. */
+  duration_min?: number | null
 }
 
 export const EMPTY_DAY_LOG: DayLog = {
@@ -254,6 +256,19 @@ export async function saveSharedDayStatus(
     p_effort: s.effort ?? null,
     p_date: s.date,
   })
+}
+
+/** Minutos escritos por el alumno: entero de 1 a 600, o null si está vacío o no es válido. */
+export function parseMinutes(raw: string): number | null {
+  const t = raw.trim()
+  if (!/^\d{1,3}$/.test(t)) return null
+  const n = Number(t)
+  return n >= 1 && n <= 600 ? n : null
+}
+
+/** Minutos del entrenamiento, después de cerrar el día como terminado. `null` borra el dato. */
+export async function saveSharedDayDuration(token: string, dayId: string, minutes: number | null): Promise<void> {
+  await call('save_shared_day_duration', { p_token: token, p_day_id: dayId, p_minutes: minutes })
 }
 
 export async function sendSharedUrgentMessage(token: string, message: string): Promise<void> {

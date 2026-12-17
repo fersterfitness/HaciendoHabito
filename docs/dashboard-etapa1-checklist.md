@@ -16,7 +16,7 @@ Rama: `feature/dashboard-alumno` (sin mergear a main).
 - [x] Bienestar: indicadores, variables por separado o índice combinado (pesos editables), mapa de calor de 14 días, zonas de dolor con racha y ejercicios de esos días, ciclo y rendimiento (con RM estimado relativo por fase), otros.
 - [x] Fuerza y volumen: mapa muscular por semana, series por músculo semana a semana con la franja de rango, RM estimado (Epley) contra el último test con banda de ±5 % y aviso sostenido, carga por ejercicio.
 - [x] Cuerpo y nutrición, Línea de tiempo (con filtros por tipo) y Notas y cierre (promedios contra la rutina anterior, feedback final, PDF enviados, sugerencias, notas).
-- [x] Lógica con tests en `src/lib/studentDashboard/` (21 tests).
+- [x] Lógica con tests en `src/lib/studentDashboard/` (24 tests).
 
 ## Probado
 
@@ -29,10 +29,10 @@ Rama: `feature/dashboard-alumno` (sin mergear a main).
 
 ## Pendiente de la etapa 1
 
-- [?] Semáforo también en la lista de alumnos (punto de color al lado del nombre). Carga liviana para todos los alumnos. Toca la lista existente (solo v2): esperando confirmación.
+- [x] Semáforo también en la lista de alumnos (confirmado 17/12): punto de color al lado del nombre en las tarjetas de la v2 (`StudentCardsV2`), con el motivo al pasar el mouse. Mismas reglas y umbrales que la ficha (`listLights.ts`, con tests). Carga liviana: solo la rutina activa de cada alumno y sus pagos pendientes. La v1 no cambia.
 - [x] Hábitos en Bienestar (`habits`, `habit_logs`, `student_habit_selections`): cumplimiento por hábito en el período contra el anterior, cuadrícula de 14 días y cruce con el chequeo diario (días con la mitad de los hábitos o más contra el resto, mínimo 2 días de cada lado). Cuenta desde que tiene el hábito asignado y nunca días futuros. Los hábitos que ya no tiene asignados no cuentan en el cumplimiento: aparecen aparte con su último registro. Lógica con tests en `habits.ts`.
 - [x] Duración del entrenamiento, SQL: `supabase/migrations/20261217120000_duracion_entrenamiento.sql` (columna `routine_day_logs.duration_min`, de 1 a 600, opcional, y función nueva `save_shared_day_duration` para guardarla desde el link del alumno; solo en días cerrados como terminados). No cambia `save_shared_day_status`. **Falta correrlo en Supabase.** El dashboard ignora los minutos de un día que el alumno deshizo.
-- [?] Duración, campo en la app del alumno al cerrar el día: toca una pantalla existente, esperando confirmación.
+- [x] Duración, campo en la app del alumno (confirmado 17/12): «¿Cuántos minutos entrenaste? (opcional)» al tocar «Terminé». Se guarda aparte con `save_shared_day_duration`: si falla (por ejemplo, sin correr el SQL), el día queda cerrado igual. El resumen del día muestra los minutos.
 - [?] Auditoría: empezar a registrar en `audit_logs` cambios de rutinas, pagos y notas (SQL con triggers). `audit_logs` existe en la base pero no en `supabase/migrations`: falta saber sus columnas antes de escribir los triggers. Confirmar copias de seguridad en Supabase. No borrar `income_backup_20261119`.
 - [ ] Revisar `VITE_PUBLIC_INTAKE_SECRET`: por el prefijo `VITE_` queda visible en el navegador.
 - [ ] Antes de mergear: `npx tsc -b`, `npx eslint .`, `node scripts/check-design-tokens.mjs` (no debe decir SUBIÓ), `npx vitest run`, `npx vite build`.

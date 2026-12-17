@@ -67,6 +67,10 @@ import { SegmentedControl } from '@/components/ui/SegmentedControl'
 import { useActiveStudents, useIncomes } from '@/data/finance'
 import { useWebPlanPrices } from '@/data/priceIncrease'
 import { buildPaymentBoard, webPlanPriceMap } from '@/lib/finance/studentPayments'
+import { useQuery } from '@tanstack/react-query'
+import { format } from 'date-fns'
+import { computeListLights, loadListLightsInput } from '@/lib/studentDashboard/listLights'
+import { loadThresholds } from '@/lib/studentDashboard/trafficLight'
 
 const LEVEL_LABELS: Record<string, string> = {
   inicial: 'Inicial',
@@ -685,6 +689,16 @@ export function StudentsPage() {
     })
     return new Map(rows.map((r) => [r.studentId, r]))
   }, [financeStudents.data, financeIncomes.data, webPlanPrices.data])
+  // Dashboard por alumno (etapa 1, solo v2): semáforo de cada alumno al lado del nombre.
+  const lightsToday = format(new Date(), 'yyyy-MM-dd')
+  const lightIds = useMemo(() => localStudents.map((st) => st.id).sort(), [localStudents])
+  const lightsQ = useQuery({
+    queryKey: ['student-list-lights', user?.id, lightIds, lightsToday],
+    queryFn: () => loadListLightsInput(user!.id, lightIds, lightsToday),
+    enabled: IS_V2 && !!user && lightIds.length > 0,
+    staleTime: 5 * 60_000,
+  })
+  const lightByStudent = useMemo(() => (lightsQ.data ? computeListLights(lightsQ.data, loadThresholds()) : undefined), [lightsQ.data])
   const searchRef = useRef<HTMLInputElement>(null)
   const studentPanelRef = useRef<HTMLDivElement>(null)
 
@@ -1142,6 +1156,7 @@ export function StudentsPage() {
                 rmTestDueIds={rmTestDueIds}
                 currentPlanByStudent={currentPlanByStudent}
                 paymentByStudent={paymentByStudent}
+                lightByStudent={lightByStudent}
               />
             ) : (
             <StudentDirectoryTable

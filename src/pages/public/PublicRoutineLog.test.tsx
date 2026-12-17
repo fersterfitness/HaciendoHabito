@@ -7,6 +7,7 @@ import { canPreviewRoutine, fetchSharedRoutine, fetchSharedRoutineEnabled, saveS
 import {
   EMPTY_DAY_LOG,
   fetchSharedExtras,
+  saveSharedDayDuration,
   saveSharedDayStatus,
   saveSharedExerciseFeedback,
   saveSharedExerciseSelfNote,
@@ -27,6 +28,7 @@ vi.mock('@/lib/routine/studentTrainingLog', async (original) => ({
   ...(await original<typeof import('@/lib/routine/studentTrainingLog')>()),
   fetchSharedExtras: vi.fn(),
   saveSharedDayStatus: vi.fn(),
+  saveSharedDayDuration: vi.fn(),
   saveSharedExerciseFeedback: vi.fn(),
   saveSharedExerciseSelfNote: vi.fn(),
   sendSharedUrgentMessage: vi.fn(),
@@ -94,6 +96,7 @@ describe('registro del alumno en la rutina por link', () => {
     vi.mocked(fetchSharedRoutineEnabled).mockResolvedValue(true)
     vi.mocked(saveSharedDailyCheckin).mockResolvedValue(undefined)
     vi.mocked(saveSharedDayStatus).mockResolvedValue(undefined)
+    vi.mocked(saveSharedDayDuration).mockResolvedValue(undefined)
     vi.mocked(saveSharedExerciseFeedback).mockResolvedValue(undefined)
     fontStub = document.createElement('link')
     fontStub.href = 'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap'
@@ -197,7 +200,37 @@ describe('registro del alumno en la rutina por link', () => {
     await click(host.querySelectorAll('.hhr-close-form .hhr-scale button')[6])
     await click(button('Guardar y terminar'))
     expect(saveSharedDayStatus).toHaveBeenCalledWith('test-token', 'day', expect.objectContaining({ status: 'done', effort: 7 }))
+    expect(saveSharedDayDuration).not.toHaveBeenCalled()
     expect(host.querySelector('.hhr-close.is-done')?.textContent).toContain('Entrenamiento terminado')
+  })
+
+  it('guarda los minutos si los escribe, y sin minutos no los manda', async () => {
+    await open({ exercises: {}, days: { day: { ...EMPTY_DAY_LOG, sleep: 4, checkin_at: '2026-11-13T10:00:00Z' } } })
+    await click(button('Terminé este entrenamiento'))
+    await click(host.querySelectorAll('.hhr-close-form .hhr-scale button')[6])
+    const input = host.querySelector('.hhr-close-form input[type="number"]') as HTMLInputElement
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, '55')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await click(button('Guardar y terminar'))
+    expect(saveSharedDayDuration).toHaveBeenCalledWith('test-token', 'day', 55)
+    expect(host.querySelector('.hhr-close.is-done')?.textContent).toContain('55 min')
+  })
+
+  it('si los minutos no se guardan, el día queda cerrado igual', async () => {
+    vi.mocked(saveSharedDayDuration).mockRejectedValue(new Error('Esto todavía no está activado.'))
+    await open({ exercises: {}, days: { day: { ...EMPTY_DAY_LOG, sleep: 4, checkin_at: '2026-11-13T10:00:00Z' } } })
+    await click(button('Terminé este entrenamiento'))
+    await click(host.querySelectorAll('.hhr-close-form .hhr-scale button')[6])
+    const input = host.querySelector('.hhr-close-form input[type="number"]') as HTMLInputElement
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, '40')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await click(button('Guardar y terminar'))
+    expect(host.querySelector('.hhr-close.is-done')?.textContent).toContain('Entrenamiento terminado')
+    expect(host.querySelector('.hhr-close.is-done')?.textContent).not.toContain('40 min')
   })
 
   it('marca un día como no entrenado con el motivo', async () => {
