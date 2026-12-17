@@ -23,6 +23,7 @@ const DashboardPage = lazy(() => import('@/pages/dashboard/DashboardPage').then(
 const DashboardV2Page = lazy(() => import('@/pages/v2/DashboardV2Page').then((m) => ({ default: m.DashboardV2Page })))
 const TrainingMonitorPage = lazy(() => import('@/pages/v2/TrainingMonitorPage').then((m) => ({ default: m.TrainingMonitorPage })))
 const StudentsPage = lazy(() => import('@/pages/students/StudentsPage').then((m) => ({ default: m.StudentsPage })))
+const StudentDashboardPage = lazy(() => import('@/pages/students/dashboard/StudentDashboardPage').then((m) => ({ default: m.StudentDashboardPage })))
 const StudentFormPage = lazy(() => import('@/pages/students/StudentFormPage').then((m) => ({ default: m.StudentFormPage })))
 const StudentDetailPage = lazy(() => import('@/pages/students/StudentDetailPage').then((m) => ({ default: m.StudentDetailPage })))
 const PlansOverviewPage = lazy(() => import('@/pages/plans/PlansOverviewPage').then((m) => ({ default: m.PlansOverviewPage })))
@@ -169,6 +170,7 @@ function renderLoggedInRoutes({
         }
       />
       <Route path="students/:id" element={withPageSuspense(<StudentDetailPage />)} />
+      <Route path="students/:id/dashboard" element={withPageSuspense(<StudentDashboardPage />)} />
 
       {/* Planes (vista global) */}
       <Route path="plans" element={withPageSuspense(<PlansOverviewPage />)} />

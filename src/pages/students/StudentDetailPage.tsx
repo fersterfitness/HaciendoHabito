@@ -7,7 +7,7 @@ import { useEffect, useState, useRef } from 'react'
 import type { ReactNode } from 'react'
 import { useParams } from 'react-router-dom'
 import { useAppNavigate } from '@/hooks/useAppNavigate'
-import { Pencil, Trash2, Dumbbell, FileText, FileDown, Plus, Mail, Phone, Calendar, X, StickyNote, Check, DollarSign, ClipboardList, Copy, MessageCircle, Tag, Maximize2, UserRound, UtensilsCrossed, TrendingUp, CalendarRange, ChevronRight, Ruler, CreditCard } from 'lucide-react'
+import { Pencil, Trash2, Dumbbell, FileText, FileDown, Plus, Mail, Phone, Calendar, X, StickyNote, Check, DollarSign, ClipboardList, Copy, MessageCircle, Tag, Maximize2, UserRound, UtensilsCrossed, TrendingUp, CalendarRange, ChevronRight, Ruler, CreditCard, BarChart3 } from 'lucide-react'
 import { mealPlanRepo } from '@/data/mealPlans'
 import { supabase } from '@/lib/supabase'
 import { useStudents } from '@/hooks/useStudents'
@@ -872,6 +872,14 @@ export function StudentDetailView({
         )}
       >
         {v2Page ? profileSection : null}
+        {/* Dashboard por alumno (etapa 1, prueba): pantalla nueva aparte; la ficha no cambia. */}
+        {v2Page && showRoutineTab && id ? (
+          <div className="flex justify-end">
+            <Button type="button" size="sm" variant="secondary" icon={<BarChart3 className="h-3.5 w-3.5" />} onClick={() => navigate(`/students/${id}/dashboard`)}>
+              Dashboard (prueba)
+            </Button>
+          </div>
+        ) : null}
         {v2StatusCards}
 
         {showRoutineTab && id ? <StudentRoutineLinkCard key={id} studentId={id} /> : null}

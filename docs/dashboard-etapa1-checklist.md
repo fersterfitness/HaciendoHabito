@@ -1,0 +1,44 @@
+# Dashboard por alumno — etapa 1 (prueba)
+
+Pedido del entrenador (17/12/2026): «Dashboard por alumno — guía de implementación» y «versión unificada» (10 pantallas de diseño).
+Regla de la etapa 1: todo es aditivo. No se modifica ninguna pantalla ni función existente; los cambios a lo que ya existe se hablan después, uno por uno. La pestaña Macrociclo es la etapa 2.
+`[x]` hecho · `[ ]` pendiente · `[?]` hay que confirmar algo con el entrenador antes.
+
+Rama: `feature/dashboard-alumno` (sin mergear a main).
+
+## Hecho (sin SQL)
+
+- [x] Pantalla nueva `/students/:id/dashboard` (`src/pages/students/dashboard/`), con el botón «Dashboard (prueba)» en la ficha v2 del alumno. Es la única línea que se tocó de una pantalla existente.
+- [x] Columna fija: ficha, semáforo con su motivo y umbrales editables (se guardan en el navegador), tareas con este alumno (las mismas `trainer_tasks` del Inicio) y alertas.
+- [x] Selector de período: Día, Semana (de la rutina si hoy cae en una, si no calendario; dice cuál usa), Mes, Año y Rutina, con flechas para ir hacia atrás. Los días sin dato son huecos y los promedios los ignoran.
+- [x] Resumen: indicadores con variación contra el período anterior, estrés/molestias/esfuerzo (con «molestias una semana después»), figura muscular, comparación con la rutina anterior y últimos eventos.
+- [x] Rutina: días terminados, series completadas, esfuerzo contra la rutina anterior, fase, esfuerzo planificado contra real (por día y por ejercicio), duración (vacía hasta que exista el dato), semanas y días, feedback por ejercicio.
+- [x] Bienestar: indicadores, variables por separado o índice combinado (pesos editables), mapa de calor de 14 días, zonas de dolor con racha y ejercicios de esos días, ciclo y rendimiento (con RM estimado relativo por fase), otros.
+- [x] Fuerza y volumen: mapa muscular por semana, series por músculo semana a semana con la franja de rango, RM estimado (Epley) contra el último test con banda de ±5 % y aviso sostenido, carga por ejercicio.
+- [x] Cuerpo y nutrición, Línea de tiempo (con filtros por tipo) y Notas y cierre (promedios contra la rutina anterior, feedback final, PDF enviados, sugerencias, notas).
+- [x] Lógica con tests en `src/lib/studentDashboard/` (15 tests).
+
+## Probado
+
+- Con datos simulados en escritorio (1440 px): Resumen, Bienestar y Fuerza y volumen se ven bien y sin errores.
+- [ ] Mirar en pantalla Rutina, Cuerpo y nutrición, Línea de tiempo y Notas y cierre.
+- [ ] Probar en celular (360 px) y en tablet.
+- [ ] Probar con un alumno real (por ejemplo en un deploy de preview de la rama).
+
+## Pendiente de la etapa 1
+
+- [ ] Semáforo también en la lista de alumnos (punto de color al lado del nombre). Carga liviana para todos los alumnos.
+- [ ] Hábitos en Bienestar (`habits`, `habit_logs`, `student_habit_selections`).
+- [ ] Duración del entrenamiento: SQL con `routine_day_logs.duration_min` (smallint, opcional) y el campo al cerrar el día en la app del alumno (toca una pantalla existente: confirmar con el entrenador).
+- [ ] Auditoría: empezar a registrar en `audit_logs` cambios de rutinas, pagos y notas (SQL con triggers). Confirmar copias de seguridad en Supabase. No borrar `income_backup_20261119`.
+- [ ] Revisar `VITE_PUBLIC_INTAKE_SECRET`: por el prefijo `VITE_` queda visible en el navegador.
+- [ ] Antes de mergear: `npx tsc -b`, `npx eslint .`, `node scripts/check-design-tokens.mjs` (no debe decir SUBIÓ), `npx vitest run`, `npx vite build`.
+
+## Decisiones tomadas
+
+- No se crearon las vistas `student_daily_metrics` ni `student_weekly_volume`: se calcula en el navegador con las tablas que ya existen, así no hace falta correr SQL para probar. Si con datos reales es lento, se pasan a vistas con `security_invoker = true`.
+- Semáforo: 3 días sin cargar = amarillo, 5 = rojo; molestias subiendo 3 registros seguidos, estrés 4 o más 3 registros seguidos, cumplimiento de la última semana terminada menor a 66 % y pago pendiente (tabla `income`, estado pendiente con fecha hasta hoy) = amarillo. Dos amarillos juntos = rojo. Sin rutina activa = gris.
+- Las rachas de dolor y de estrés cuentan registros seguidos del alumno, no días de calendario (entrena 3 o 4 veces por semana).
+- Rutinas preestablecidas: las rutinas sin `student_id` no entran (el dashboard filtra por alumno). Las 3 «activas» sin alumno que encontró la guía son rutinas de la biblioteca, no un error de la asignación.
+- El check-in semanal viejo no se retiró: modifica pantallas existentes y queda para después de la etapa 1.
+- [?] Fase del ciclo estimada (menstrual 1-5, ovulación = largo − 14 ± 1). Confirmar con el entrenador si le sirve así.
