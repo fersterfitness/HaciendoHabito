@@ -71,7 +71,7 @@ export function TimelineTab({ ctx }: { ctx: DashCtx }) {
         <ol className="space-y-3">
           {[...byDate.entries()].map(([date, list]) => (
             <li key={date}>
-              <p className="text-xs font-semibold capitalize text-ink-primary">{format(parseISO(date), "EEEE d 'de' MMMM yyyy", { locale: es })}</p>
+              <p className="text-xs font-semibold text-ink-primary first-letter:uppercase">{format(parseISO(date), "EEEE d 'de' MMMM 'de' yyyy", { locale: es })}</p>
               <ul className="mt-1 space-y-1 border-l border-surface-border pl-3">
                 {list.map((e, i) => (
                   <li key={i} className="flex gap-2 text-xs">

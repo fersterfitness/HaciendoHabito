@@ -102,7 +102,7 @@ function SetsByWeek({ ctx }: { ctx: DashCtx }) {
       </div>
       <div className="h-52">
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={data} margin={{ top: 8, right: 12, left: -8, bottom: 0 }}>
+          <LineChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
             <CartesianGrid {...chartGrid} />
             <XAxis dataKey="label" {...chartAxis} />
             <YAxis {...chartAxis} width={30} domain={[0, 'auto']} />
@@ -174,7 +174,7 @@ function RmPanel({ ctx }: { ctx: DashCtx }) {
                   <span className="min-w-0 flex-1 truncate text-ink-primary">{r.name}</span>
                   <span className="tabular-nums text-ink-muted">{r.lastTest ? `test ${fmt1(r.lastTest.rm_kg)}` : 'sin test'}</span>
                   <span className="w-16 text-right tabular-nums text-ink-primary">{r.lastEst ? fmt1(r.lastEst.estimated) : '–'}</span>
-                  <span className={cn('w-14 text-right tabular-nums', r.alert ? 'font-semibold text-status-progress' : 'text-ink-muted')}>
+                  <span className={cn('w-14 text-right tabular-nums', r.alert ? 'font-semibold text-status-warn-ink' : 'text-ink-muted')}>
                     {r.deviation == null ? '' : `${r.deviation > 0 ? '+' : ''}${fmt1(r.deviation)} %`}
                   </span>
                 </label>
@@ -269,7 +269,7 @@ function LoadByExercise({ ctx }: { ctx: DashCtx }) {
                   <td className="tabular-nums text-ink-secondary">
                     {fmt1(r.last)} <span className="text-ink-muted">S{r.lastWeek}</span>
                   </td>
-                  <td className={cn('text-right tabular-nums', r.diff > 0 ? 'text-status-ok' : r.diff < 0 ? 'text-status-progress' : 'text-ink-muted')}>
+                  <td className={cn('text-right tabular-nums', r.diff > 0 ? 'text-status-ok-ink' : r.diff < 0 ? 'text-status-expired' : 'text-ink-muted')}>
                     {r.diff > 0 ? '+' : ''}
                     {fmt1(r.diff)}
                   </td>

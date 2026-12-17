@@ -134,13 +134,13 @@ export function PreviousRoutineCompare({ ctx }: { ctx: DashCtx }) {
                 <span className="absolute inset-y-0 left-0 rounded-full bg-ink-muted/40" style={{ width: `${(r.before / max) * 100}%` }} />
                 <span className="absolute inset-y-0 left-0 rounded-full bg-brand-primary/80" style={{ width: `${(r.now / max) * 100}%`, height: '50%', top: '25%' }} />
               </span>
-              <span className={cn('text-right tabular-nums', r.diff > 0 ? 'text-status-ok' : r.diff < 0 ? 'text-status-progress' : 'text-ink-muted')}>
+              <span className={cn('text-right tabular-nums', r.diff > 0 ? 'text-status-ok-ink' : r.diff < 0 ? 'text-status-expired' : 'text-ink-muted')}>
                 {r.diff > 0 ? '+' : ''}
                 {fmt1(r.diff)}
               </span>
             </li>
           ))}
-          <li className="pt-1 text-3xs text-ink-muted">Barra gris: rutina anterior · naranja: esta rutina.</li>
+          <li className="pt-1 text-3xs text-ink-muted">Barra gris: rutina anterior · barra fina: esta rutina.</li>
         </ul>
       )}
     </Panel>

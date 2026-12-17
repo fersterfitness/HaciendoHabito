@@ -12,7 +12,7 @@ export function Panel({ title, sub, action, children, className }: { title: stri
   return (
     <section className={cn('min-w-0 rounded-2xl border border-surface-border bg-surface-card p-4 sm:p-5', className)}>
       <header className="mb-3 flex flex-wrap items-start gap-2">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 basis-48">
           <h2 className="text-sm font-semibold text-ink-primary">{title}</h2>
           {sub ? <p className="mt-0.5 text-xs text-ink-muted">{sub}</p> : null}
         </div>
@@ -27,7 +27,7 @@ export function Empty({ children }: { children: ReactNode }) {
   return <p className="py-6 text-center text-xs text-ink-muted">{children}</p>
 }
 
-const TONE_CLASS = { better: 'text-status-ok', worse: 'text-status-progress', same: 'text-ink-muted' } as const
+const TONE_CLASS = { better: 'text-status-ok-ink', worse: 'text-status-expired', same: 'text-ink-muted' } as const
 
 export function KpiTile({ kpi, label, value, hint }: { kpi?: Kpi; label?: string; value?: ReactNode; hint?: ReactNode }) {
   const delta = kpi?.delta

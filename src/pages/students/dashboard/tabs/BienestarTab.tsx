@@ -282,7 +282,7 @@ function CycleChart({ ctx }: { ctx: DashCtx }) {
         <>
           <div className="h-52">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={data} margin={{ top: 8, right: 8, left: -8, bottom: 0 }}>
+              <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                 <CartesianGrid {...chartGrid} />
                 <XAxis dataKey="label" {...chartAxis} />
                 <YAxis {...chartAxis} width={30} domain={[0, 10]} />

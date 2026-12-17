@@ -19,8 +19,8 @@ export function CuerpoTab({ ctx }: { ctx: DashCtx }) {
   return (
     <div className="grid min-w-0 gap-4">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <KpiTile label="Peso" value={last ? `${fmt1(last.kg)} kg` : '–'} hint={last ? `${fmtDay(last.date)}${first && first !== last ? ` · ${last.kg - first.kg >= 0 ? '+' : ''}${fmt1(last.kg - first.kg)} kg en el período` : ''}` : 'sin registros'} />
-        <KpiTile label="Peso objetivo" value={target ? `${fmt1(target)} kg` : '–'} hint={target && last ? `faltan ${fmt1(Math.abs(target - last.kg))} kg` : undefined} />
+        <KpiTile label="Peso" value={last ? `${fmt1(last.kg)} kg` : '–'} hint={last ? `${fmtDay(last.date)}${first && first !== last ? ` · ${last.kg - first.kg >= 0 ? '+' : ''}${fmt1(last.kg - first.kg)} kg ${inWindow.length > 1 ? 'en el período' : `desde el ${fmtDay(first.date)}`}` : ''}` : 'sin registros'} />
+        <KpiTile label="Peso objetivo" value={target ? `${fmt1(target)} kg` : '–'} hint={target ? (last ? `faltan ${fmt1(Math.abs(target - last.kg))} kg` : 'sin registros de peso') : 'sin objetivo cargado'} />
         <KpiTile label="Grasa corporal" value={lastM?.fat != null ? `${fmt1(lastM.fat)} %` : '–'} hint={lastM ? `medición del ${fmtDay(lastM.date)}` : 'sin mediciones'} />
         <KpiTile label="Masa muscular" value={lastM?.muscle != null ? `${fmt1(lastM.muscle)} kg` : '–'} hint={lastM?.bmi != null ? `IMC ${fmt1(lastM.bmi)}` : undefined} />
       </div>

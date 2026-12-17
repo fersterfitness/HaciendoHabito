@@ -20,14 +20,17 @@ export function CierreTab({ ctx }: { ctx: DashCtx }) {
   const suggestions = useMemo(() => {
     const out: string[] = []
     const vol = ctx.volume?.focus
-    const last = vol?.weeks[vol.weeks.length - 1]
+    // La semana de descarga baja el volumen a propósito: se mira la última semana de carga.
+    const phase = new Map(ctx.core.spans.find((s) => s.id === vol?.routineId)?.weeks.map((w) => [w.index, w.phase]))
+    const last = vol?.weeks.filter((w) => phase.get(w.index) !== 'descarga').pop() ?? vol?.weeks[vol.weeks.length - 1]
     if (vol && last) {
       const st = weekStatus(last.volume, vol.settings)
       const name = (id: string) => VOLUME_MUSCLES.find((m) => m.id === id)!.label
       const low = MUSCLE_IDS.filter((id) => st[id] === 'low').map(name)
       const high = MUSCLE_IDS.filter((id) => st[id] === 'high').map(name)
-      if (low.length) out.push(`Por debajo del rango en la última semana: ${low.join(', ')}.`)
-      if (high.length) out.push(`Por encima del rango en la última semana: ${high.join(', ')}.`)
+      const where = `en la semana ${last.index}${last.index !== vol.weeks.length ? ' (la última de carga)' : ''}`
+      if (low.length) out.push(`Por debajo del rango ${where}: ${low.join(', ')}.`)
+      if (high.length) out.push(`Por encima del rango ${where}: ${high.join(', ')}.`)
     }
     for (const z of painZones(days)) {
       if (z.longestStreak >= 3 || z.days >= 4) out.push(`${muscleLabel(z.area)}: molestia en ${z.days} días (racha de ${z.longestStreak}). Revisar antes del pico de volumen.`)
@@ -35,7 +38,7 @@ export function CierreTab({ ctx }: { ctx: DashCtx }) {
     const stress = metricAverage(days, 'stress')
     if (stress != null && stress >= 3.5) out.push(`Estrés promedio alto (${fmt1(stress)}): conviene no subir la carga de golpe.`)
     return out
-  }, [ctx.volume, days])
+  }, [ctx.volume, ctx.core.spans, days])
 
   if (!routine) return <Panel title="Notas y cierre"><Empty>El alumno no tiene rutinas.</Empty></Panel>
   const closed = !!routine.completed_at
@@ -63,7 +66,7 @@ export function CierreTab({ ctx }: { ctx: DashCtx }) {
                 return (
                   <tr key={k}>
                     <td className="py-1.5 text-ink-primary">{METRIC_LABEL[k]}</td>
-                    <td className={cn(better === true ? 'text-status-ok' : better === false ? 'text-status-progress' : 'text-ink-secondary')}>{fmt1(a)}</td>
+                    <td className={cn(better === true ? 'text-status-ok-ink' : better === false ? 'text-status-expired' : 'text-ink-secondary')}>{fmt1(a)}</td>
                     <td className="text-ink-muted">{fmt1(b)}</td>
                   </tr>
                 )
@@ -99,7 +102,7 @@ export function CierreTab({ ctx }: { ctx: DashCtx }) {
             <ul className="space-y-1 text-xs text-ink-secondary">
               {q.data.pdfs.map((p, i) => (
                 <li key={i}>
-                  {fmtDay(p.created_at.slice(0, 10))} · {p.sent_at ? `enviado${p.sent_via ? ` por ${p.sent_via}` : ''} el ${fmtDay(p.sent_at.slice(0, 10))}` : 'generado, sin enviar'}
+                  {p.sent_at ? `Enviado${p.sent_via ? ` por ${p.sent_via}` : ''} el ${fmtDay(p.sent_at.slice(0, 10))}` : `Generado el ${fmtDay(p.created_at.slice(0, 10))}, sin enviar`}
                 </li>
               ))}
             </ul>

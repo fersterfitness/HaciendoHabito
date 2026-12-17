@@ -130,11 +130,13 @@ export function RutinaTab({ ctx }: { ctx: DashCtx }) {
             return list.length ? (
               <ul className="divide-y divide-surface-border">
                 {list.slice(0, 30).map((f, i) => (
-                  <li key={i} className="flex gap-3 py-2 text-xs">
-                    <span className="w-28 shrink-0 truncate font-medium text-ink-primary">{f.name}</span>
-                    <span className="min-w-0 flex-1 text-ink-secondary">{f.note || 'Sin nota'}</span>
-                    {f.effort != null ? <span className="shrink-0 tabular-nums text-ink-muted">esfuerzo {f.effort}</span> : null}
-                    <span className="shrink-0 tabular-nums text-ink-muted">{fmtDay(f.date)}</span>
+                  <li key={i} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 py-2 text-xs sm:grid-cols-[7rem_minmax(0,1fr)_auto]">
+                    <span className="truncate font-medium text-ink-primary">{f.name}</span>
+                    <span className="col-span-2 row-start-2 text-ink-secondary sm:col-span-1 sm:col-start-2 sm:row-start-1">{f.note || 'Sin nota'}</span>
+                    <span className="shrink-0 text-right tabular-nums text-ink-muted">
+                      {f.effort != null ? `esfuerzo ${f.effort} · ` : ''}
+                      {fmtDay(f.date)}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -190,7 +192,7 @@ function PlannedVsReal({ ctx, week }: { ctx: DashCtx; week: number | null }) {
         <>
           <div className="h-52">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={rows} margin={{ top: 8, right: 8, left: -8, bottom: 0 }}>
+              <BarChart data={rows} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                 <CartesianGrid {...chartGrid} />
                 <XAxis dataKey="label" {...chartAxis} interval={0} />
                 <YAxis {...chartAxis} width={30} domain={[0, 10]} />
@@ -222,7 +224,7 @@ function PlannedVsReal({ ctx, week }: { ctx: DashCtx; week: number | null }) {
                     planificado {fmt1(r.planned)}
                     {r.percent != null ? ` (${r.percent} %)` : ''} · real {fmt1(r.real)}
                   </span>
-                  <span className={cn('w-10 text-right tabular-nums', r.diff! > 0 ? 'text-status-progress' : 'text-status-ok')}>
+                  <span className={cn('w-10 text-right tabular-nums', r.diff! > 0 ? 'text-status-warn-ink' : 'text-status-ok-ink')}>
                     {r.diff! > 0 ? '+' : ''}
                     {fmt1(r.diff)}
                   </span>

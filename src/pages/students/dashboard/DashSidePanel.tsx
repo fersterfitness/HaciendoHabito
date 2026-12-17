@@ -79,8 +79,9 @@ export function DashSidePanel({ ctx, onOpenProfile }: { ctx: DashCtx; onOpenProf
   const cycle = s.gender === 'F' ? (core.onPill ? 'usa pastillas' : core.cycles.length ? 'registrado' : 'sin registrar') : null
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
-      <section className="rounded-2xl border border-surface-border bg-surface-card p-4">
+    // En celular el envoltorio desaparece: la ficha va arriba y tareas y alertas debajo de las pestañas.
+    <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-4">
+      <section className="order-1 rounded-2xl border border-surface-border bg-surface-card p-4 lg:order-none">
         <div className="flex items-center gap-3">
           <AvatarV2 name={s.full_name} path={s.avatar_path} size="lg" />
           <div className="min-w-0">
@@ -130,9 +131,11 @@ export function DashSidePanel({ ctx, onOpenProfile }: { ctx: DashCtx; onOpenProf
         </Button>
       </section>
 
-      <StudentTasks ownerId={ctx.ownerId} studentId={ctx.studentId} />
+      <div className="order-3 min-w-0 lg:order-none">
+        <StudentTasks ownerId={ctx.ownerId} studentId={ctx.studentId} />
+      </div>
 
-      <section className="rounded-2xl border border-surface-border bg-surface-card p-4">
+      <section className="order-3 rounded-2xl border border-surface-border bg-surface-card p-4 lg:order-none">
         <h2 className="text-sm font-semibold text-ink-primary">Alertas</h2>
         {alerts.length ? (
           <ul className="mt-2 space-y-1.5">
@@ -251,7 +254,7 @@ function StudentTasks({ ownerId, studentId }: { ownerId: string; studentId: stri
                 aria-checked={!!t.done_at}
                 aria-label={t.done_at ? 'Marcar como pendiente' : 'Marcar como hecha'}
                 onClick={() => void toggle(t)}
-                className={cn('h-5 w-5 rounded border border-surface-border p-0', t.done_at && 'border-status-ok bg-status-ok/15 text-status-ok')}
+                className={cn('h-5 w-5 rounded border border-surface-border p-0', t.done_at && 'border-status-ok bg-status-ok/15 text-status-ok-ink')}
               >
                 {t.done_at ? <Check className="h-3 w-3" /> : null}
               </Button>

@@ -21,8 +21,10 @@ Rama: `feature/dashboard-alumno` (sin mergear a main).
 ## Probado
 
 - Con datos simulados en escritorio (1440 px): Resumen, Bienestar y Fuerza y volumen se ven bien y sin errores.
-- [ ] Mirar en pantalla Rutina, Cuerpo y nutrición, Línea de tiempo y Notas y cierre.
-- [ ] Probar en celular (360 px) y en tablet.
+- [x] Mirar en pantalla Rutina, Cuerpo y nutrición, Línea de tiempo y Notas y cierre (datos simulados, 1440 px).
+- [x] Probar en celular (360 px): las siete pestañas, sin desborde horizontal.
+- [ ] Probar en tablet.
+- Corregido al mirarlas (17/12): en la v2 «mejoró» salía en verde flúor y «empeoró» en verde oscuro, así que todo parecía verde; ahora mejoró usa `status-ok-ink` y empeoró `status-expired`. El «10» del eje de los gráficos de barras se cortaba. Las fechas de la línea de tiempo decían «16 De Diciembre». Las sugerencias del cierre miraban la semana de descarga (todo «por debajo del rango»): ahora miran la última semana de carga. Peso: «en el período» cuando mostraba todo el historial, y «sin período anterior» en el peso objetivo. Feedback por ejercicio ilegible en celular. En celular la ficha queda arriba y tareas y alertas pasan debajo de las pestañas.
 - [ ] Probar con un alumno real (por ejemplo en un deploy de preview de la rama).
 
 ## Pendiente de la etapa 1

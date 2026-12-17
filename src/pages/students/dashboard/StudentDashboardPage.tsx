@@ -116,10 +116,10 @@ export function StudentDashboardPage() {
           <Empty>Cargando…</Empty>
         ) : (
           <div className={cn('grid items-start gap-5 lg:grid-cols-[17rem_minmax(0,1fr)]', tab === 'resumen' && '2xl:grid-cols-[17rem_minmax(0,1fr)_19rem]')}>
-            <aside className="lg:sticky lg:top-4">
+            <aside className="contents lg:sticky lg:top-4 lg:block">
               <DashSidePanel ctx={ctx} onOpenProfile={() => navigate(`/students/${id}`)} />
             </aside>
-            <main className="grid min-w-0 gap-4">
+            <main className="order-2 grid min-w-0 gap-4 lg:order-none">
               <div className="-mx-4 overflow-x-auto px-4 scrollbar-hide lg:mx-0 lg:px-0">
                 <SegmentedV2 value={tab} onChange={setTab} options={DASH_TABS} />
               </div>
