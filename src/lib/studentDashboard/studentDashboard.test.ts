@@ -35,6 +35,16 @@ describe('toDailyMetrics', () => {
     )
     expect(m.map((x) => [x.date, x.week])).toEqual([['2026-12-08', 1], ['2026-12-10', 2]])
   })
+  it('toma la duración solo de los días terminados', () => {
+    const m = toDailyMetrics(
+      [
+        log({ routine_day_id: 'a', status_date: '2026-12-10', duration_min: 55 }),
+        log({ routine_day_id: 'b', status_date: '2026-12-11', status: null, duration_min: 40 }),
+      ],
+      new Map(),
+    )
+    expect(m.map((x) => x.durationMin)).toEqual([55, null])
+  })
 })
 
 describe('kpis', () => {

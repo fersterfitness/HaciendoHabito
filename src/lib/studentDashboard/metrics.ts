@@ -124,7 +124,8 @@ export function toDailyMetrics(rows: RawDayLog[], weekOfDay: Map<string, number>
       nutritionIssue: r.nutrition_issue ?? null,
       stepsAvg: r.steps_avg ?? null,
       cycleAnswer: r.cycle_answer ?? null,
-      durationMin: num(r.duration_min),
+      // Solo en días terminados: si el alumno deshace el cierre, los minutos viejos no cuentan.
+      durationMin: r.status === 'done' ? num(r.duration_min) : null,
       checkinNote: (r.checkin_note ?? '').trim(),
       missedReason: (r.missed_reason ?? '').trim(),
     })
