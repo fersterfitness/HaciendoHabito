@@ -83,16 +83,12 @@ async function postIntakeAccess(body: Record<string, unknown>): Promise<Response
   const url = intakeFunctionUrl()
   const anon = import.meta.env.VITE_SUPABASE_ANON_KEY as string
   if (!url || !anon) throw new Error('Falta configuración del sitio')
-  const secret =
-    typeof import.meta.env.VITE_PUBLIC_INTAKE_SECRET === 'string'
-      ? import.meta.env.VITE_PUBLIC_INTAKE_SECRET.trim()
-      : ''
+  // Sin secreto: lo que va en el bundle es público. El secreto vive solo en Supabase.
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     apikey: anon,
     Authorization: `Bearer ${anon}`,
   }
-  if (secret) headers['x-intake-secret'] = secret
   return fetch(url, { method: 'POST', headers, body: JSON.stringify(body) })
 }
 

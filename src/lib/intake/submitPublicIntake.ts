@@ -1,6 +1,7 @@
 /**
  * Envío compartido al formulario público → Edge Function `public-intake-form`.
- * Mantiene compatibilidad con `VITE_PUBLIC_INTAKE_SECRET` si está definido.
+ * No manda ningún secreto: todo lo que va en el bundle lo puede leer cualquiera. El permiso real es el
+ * token de acceso aprobado (`intake_access_token`); el secreto vive solo en Supabase.
  */
 import { devLog } from '@/lib/devLog'
 
@@ -19,14 +20,6 @@ export type PublicIntakeSubmitFiles = {
 export type PublicIntakeSubmitResult =
   | { ok: true; warnings?: string[] }
   | { ok: false; error: string; status?: number }
-
-function getIntakeSecretHeader(): string | undefined {
-  const secret =
-    typeof import.meta.env.VITE_PUBLIC_INTAKE_SECRET === 'string'
-      ? import.meta.env.VITE_PUBLIC_INTAKE_SECRET.trim()
-      : ''
-  return secret || undefined
-}
 
 export function parsePublicIntakeResponseBody(
   res: Response,
@@ -65,8 +58,6 @@ export async function submitPublicIntake(
     apikey: anon,
     Authorization: `Bearer ${anon}`,
   }
-  const intakeSecret = getIntakeSecretHeader()
-  if (intakeSecret) fnHeaders['x-intake-secret'] = intakeSecret
 
   const progress = files?.progress ?? []
   const profile = files?.profile ?? null

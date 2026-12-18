@@ -30,7 +30,6 @@ describe('submitPublicIntake', () => {
     vi.stubGlobal('fetch', fetchMock)
     vi.stubEnv('VITE_SUPABASE_URL', 'https://test.supabase.co')
     vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'anon-key')
-    vi.stubEnv('VITE_PUBLIC_INTAKE_SECRET', '')
   })
 
   afterEach(() => {
@@ -54,6 +53,14 @@ describe('submitPublicIntake', () => {
       'https://test.supabase.co/functions/v1/public-intake-form',
       expect.objectContaining({ method: 'POST' }),
     )
+  })
+
+  it('no manda ningún secreto aunque haya una variable VITE_ vieja cargada', async () => {
+    vi.stubEnv('VITE_PUBLIC_INTAKE_SECRET', 'valor-viejo')
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ ok: true }), { status: 200 }))
+    await submitPublicIntake({ form_type: 'ferster' })
+    const init = fetchMock.mock.calls[0]![1] as RequestInit
+    expect(Object.keys(init.headers as Record<string, string>).map((h) => h.toLowerCase())).not.toContain('x-intake-secret')
   })
 
   it('propaga error del servidor', async () => {
