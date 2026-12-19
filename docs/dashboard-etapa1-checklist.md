@@ -37,7 +37,8 @@ Rama: `feature/dashboard-alumno` (sin mergear a main).
 - [x] Auditoría de semanas, días y ejercicios (pedido 17/12), SQL: `supabase/migrations/20261217140000_auditoria_semanas_dias_ejercicios.sql`. Triggers en `routine_blocks`, `routine_days` y `routine_exercises` con la misma función, más un índice en `audit_logs` por tabla y registro. Genera bastantes más registros (armar o borrar una rutina registra cada ejercicio). **Corrido en Supabase el 17/12.**
 - [ ] Confirmar copias de seguridad automáticas en Supabase. No borrar `income_backup_20261119`.
 - [x] `VITE_PUBLIC_INTAKE_SECRET` (17/12): confirmado que el valor estaba escrito en el JS de producción. La app ya no lo lee ni manda `x-intake-secret` (`submitPublicIntake.ts`, `webIntakeAccess.ts`), con un test para que no vuelva.
-- [ ] Del lado de los servicios, en este orden: 1) Supabase, Edge Functions → Secrets: `INTAKE_REQUIRE_SECRET=false` y un valor nuevo para `INTAKE_SECRET`. 2) Vercel: `ANAMNESIS_LINK_SECRET` nuevo y propio (firma los links de anamnesis; sin él se usaba `INTAKE_SECRET`), cambiar `INTAKE_SECRET` si está, borrar `VITE_PUBLIC_INTAKE_SECRET` y volver a publicar. Los links de anamnesis ya enviados sin completar dejan de valer: reenviarlos.
+- [x] Servicios (19/12): en Supabase `INTAKE_REQUIRE_SECRET=false` e `INTAKE_SECRET` nuevo; en Vercel borrada `VITE_PUBLIC_INTAKE_SECRET`. En Vercel no hay `INTAKE_SECRET` ni `ANAMNESIS_LINK_SECRET`, así que `api/anamnesis-status` no exige firma y solo acepta links emitidos desde la app (`public_link_issued_at`). **No agregar `ANAMNESIS_LINK_SECRET` en Vercel** sin alinear antes la firma con la función de Supabase `generate-anamnesis-link`: se cortarían todos los links.
+- [ ] Redeploy en Vercel y probar formulario público y un link de anamnesis nuevo.
 - [ ] Antes de mergear: `npx tsc -b`, `npx eslint .`, `node scripts/check-design-tokens.mjs` (no debe decir SUBIÓ), `npx vitest run`, `npx vite build`.
 
 ## Decisiones tomadas
