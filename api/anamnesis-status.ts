@@ -1,7 +1,7 @@
 /**
  * Comprueba si el paciente puede usar el formulario público (link válido y no enviado aún).
  */
-import { createClient } from '@supabase/supabase-js'
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { createHmac, timingSafeEqual } from 'crypto'
 
 export const config = {
@@ -25,7 +25,7 @@ function tokenOk(studentId: string, token: string, secret: string): boolean {
 }
 
 async function resolveNutritionOwnerId(
-  admin: ReturnType<typeof createClient>,
+  admin: SupabaseClient,
   intakeNutritionOwnerId: string,
 ): Promise<string | null> {
   if (intakeNutritionOwnerId) return intakeNutritionOwnerId
@@ -40,7 +40,7 @@ async function resolveNutritionOwnerId(
 }
 
 async function nutritionOwnerForStudent(
-  admin: ReturnType<typeof createClient>,
+  admin: SupabaseClient,
   studentId: string,
   intakeNutritionOwnerId: string,
 ): Promise<string | null> {
