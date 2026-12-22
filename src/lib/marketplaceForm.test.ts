@@ -74,15 +74,24 @@ describe('requestToStudentPrefill', () => {
     expect(p.full_name).toBe('Ana Pérez')
     expect(p.payment_day).toBe(31)
     expect(p.monthly_fee).toBe(50000)
-    expect(p.notes).toContain('Plan mensual')
-    expect(p.notes).toContain('- Edad: 30')
+    // El plan y la cuota no van a las notas: la cuota ya queda en el alumno.
+    expect(p.notes).toBe('Deporte: Running.\nObjetivo: Bajar tiempos\n\nEdad\n30')
     expect(p.notes).not.toContain('Lesiones')
+  })
+
+  it('pasa el WhatsApp al formato que acepta la ficha', () => {
+    const phone = (w: string) => requestToStudentPrefill({ ...base, cliente_whatsapp: w }).phone
+    for (const w of ['1123456789', '11 2345-6789', '+54 9 11 2345 6789', '5491123456789', '011 2345 6789', '+54 11 23456789']) {
+      expect(phone(w)).toBe('+54 11 23456789')
+    }
+    expect(phone('261 555 1234')).toBe('+54 261 5551234')
+    expect(phone('+598 99 123 456')).toBe('+598 99 123 456')
   })
 
   it('sin formulario ni plan mensual no inventa día ni cuota', () => {
     const p = requestToStudentPrefill({ ...base, plan_duracion: 'sesion' })
     expect(p.payment_day).toBeNull()
     expect(p.monthly_fee).toBeNull()
-    expect(p.notes).not.toContain('Formulario:')
+    expect(p.notes).toBe('Deporte: Running.\nObjetivo: Bajar tiempos')
   })
 })

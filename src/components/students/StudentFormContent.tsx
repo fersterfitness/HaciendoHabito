@@ -1,5 +1,5 @@
 import { normalizePersonName } from '@/lib/personName'
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -18,6 +18,7 @@ import {
   parseLocaleNumberOrNull,
 } from '@/lib/formUtils'
 import { useAuthStore } from '@/stores/authStore'
+import { IS_V2 } from '@/lib/uiVersion'
 import { cn } from '@/lib/utils'
 import type { StudentPrefill } from '@/lib/marketplaceForm'
 
@@ -30,7 +31,7 @@ const schema = z
     email: z.string().email('Email inválido').optional().or(z.literal('')),
     phone: z.string().optional().or(z.literal('')),
     birth_date: z.string().optional().or(z.literal('')),
-    gender: z.enum(['M', 'F', 'otro']).optional(),
+    gender: z.enum(['M', 'F', 'otro']).optional().or(z.literal('')),
     gender_other: z.string().max(120).optional().or(z.literal('')),
     address: z.string().max(500).optional().or(z.literal('')),
     weight_kg: z.union([z.string(), z.number()]).optional().or(z.literal('')),
@@ -38,19 +39,19 @@ const schema = z
     level: z.enum(['inicial', 'intermedio', 'avanzado']),
     status: z.enum(['activo', 'inactivo', 'pausado', 'baja']),
     plan_end_date: z.string().optional().or(z.literal('')),
-    training_since: z.enum(['never', 'less_than_1y', '1_to_3y', 'more_than_3y']).optional(),
+    training_since: z.enum(['never', 'less_than_1y', '1_to_3y', 'more_than_3y']).optional().or(z.literal('')),
     days_per_week: z.coerce.number().int().min(1).max(10).optional().or(z.literal('')),
-    lifestyle: z.enum(['sedentary', 'light', 'active', 'very_active']).optional(),
-    training_intensity: z.enum(['light', 'moderate', 'intense', 'very_intense']).optional(),
-    session_duration: z.enum(['30', '60', '90', '120_plus']).optional(),
-    equipment: z.enum(['none', 'home', 'gym_basic', 'gym_advanced']).optional(),
-    main_goal: z.enum(['healthy_life', 'sport', 'cut_lean', 'bulk']).optional(),
-    pathology: z.enum(['no', 'yes']).optional(),
+    lifestyle: z.enum(['sedentary', 'light', 'active', 'very_active']).optional().or(z.literal('')),
+    training_intensity: z.enum(['light', 'moderate', 'intense', 'very_intense']).optional().or(z.literal('')),
+    session_duration: z.enum(['30', '60', '90', '120_plus']).optional().or(z.literal('')),
+    equipment: z.enum(['none', 'home', 'gym_basic', 'gym_advanced']).optional().or(z.literal('')),
+    main_goal: z.enum(['healthy_life', 'sport', 'cut_lean', 'bulk']).optional().or(z.literal('')),
+    pathology: z.enum(['no', 'yes']).optional().or(z.literal('')),
     pathology_detail: z.string().max(2000).optional().or(z.literal('')),
     discomfort_exercises: z.string().max(2000).optional().or(z.literal('')),
-    four_meals: z.enum(['yes', 'no', 'rarely']).optional(),
-    sleep_hours: z.enum(['lt5', '5_6', '6_7', '8_plus']).optional(),
-    supplements: z.enum(['yes', 'no']).optional(),
+    four_meals: z.enum(['yes', 'no', 'rarely']).optional().or(z.literal('')),
+    sleep_hours: z.enum(['lt5', '5_6', '6_7', '8_plus']).optional().or(z.literal('')),
+    supplements: z.enum(['yes', 'no']).optional().or(z.literal('')),
     notes: z.string().optional().or(z.literal('')),
   })
   .superRefine((data, ctx) => {
@@ -101,6 +102,21 @@ const schema = z
 
 type FormValues = z.infer<typeof schema>
 
+/** Listas opcionales sin elegir. Sin el '' el navegador marca la primera opción y se guarda como respuesta. */
+const EMPTY_SELECTS = {
+  gender: '',
+  training_since: '',
+  lifestyle: '',
+  training_intensity: '',
+  session_duration: '',
+  equipment: '',
+  main_goal: '',
+  pathology: '',
+  four_meals: '',
+  sleep_hours: '',
+  supplements: '',
+} as const
+
 export type StudentFormContentProps = {
   /** Si está definido, modo edición */
   studentId?: string
@@ -126,6 +142,8 @@ export function StudentFormContent({
   /** El nutricionista no carga nivel ni datos de entrenamiento: quedan con su valor por defecto. */
   const isNutritionist = role === 'nutritionist'
   const { createStudent, updateStudent } = useStudents()
+  /** Desde una solicitud, el alumno ya contestó el formulario del profesional: se piden solo los datos básicos. */
+  const [showAll, setShowAll] = useState(!(IS_V2 && prefill && !isEditing))
 
   const {
     register,
@@ -138,6 +156,7 @@ export function StudentFormContent({
     defaultValues: {
       level: 'inicial',
       status: 'activo',
+      ...EMPTY_SELECTS,
       ...(prefill ? { full_name: prefill.full_name, email: prefill.email, phone: prefill.phone, notes: prefill.notes } : {}),
     },
   })
@@ -161,7 +180,7 @@ export function StudentFormContent({
           phone: data.phone ?? '',
           birth_date: data.birth_date ?? '',
           level: data.level,
-          gender: data.gender ?? undefined,
+          gender: data.gender ?? '',
           gender_other: (fi?.gender_other as string) ?? '',
           status: data.status,
           plan_end_date: data.plan_end_date ?? '',
@@ -170,19 +189,19 @@ export function StudentFormContent({
           address: data.address ?? '',
           weight_kg: data.weight_kg ?? '',
           height_cm: data.height_cm ?? '',
-          training_since: (fi?.training_since as FormValues['training_since']) ?? undefined,
+          training_since: (fi?.training_since as FormValues['training_since']) ?? '',
           days_per_week: (fi?.days_per_week as number) ?? '',
-          lifestyle: (fi?.lifestyle as FormValues['lifestyle']) ?? undefined,
-          training_intensity: (fi?.training_intensity as FormValues['training_intensity']) ?? undefined,
-          session_duration: (fi?.session_duration as FormValues['session_duration']) ?? undefined,
-          equipment: (fi?.equipment as FormValues['equipment']) ?? undefined,
-          main_goal: (fi?.main_goal as FormValues['main_goal']) ?? undefined,
-          pathology: (fi?.pathology as FormValues['pathology']) ?? undefined,
+          lifestyle: (fi?.lifestyle as FormValues['lifestyle']) ?? '',
+          training_intensity: (fi?.training_intensity as FormValues['training_intensity']) ?? '',
+          session_duration: (fi?.session_duration as FormValues['session_duration']) ?? '',
+          equipment: (fi?.equipment as FormValues['equipment']) ?? '',
+          main_goal: (fi?.main_goal as FormValues['main_goal']) ?? '',
+          pathology: (fi?.pathology as FormValues['pathology']) ?? '',
           pathology_detail: (fi?.pathology_detail as string) ?? '',
           discomfort_exercises: (fi?.discomfort_exercises as string) ?? '',
-          four_meals: (fi?.four_meals as FormValues['four_meals']) ?? undefined,
-          sleep_hours: (fi?.sleep_hours as FormValues['sleep_hours']) ?? undefined,
-          supplements: (fi?.supplements as FormValues['supplements']) ?? undefined,
+          four_meals: (fi?.four_meals as FormValues['four_meals']) ?? '',
+          sleep_hours: (fi?.sleep_hours as FormValues['sleep_hours']) ?? '',
+          supplements: (fi?.supplements as FormValues['supplements']) ?? '',
         })
       })
   }, [studentId, isEditing, reset])
@@ -211,7 +230,7 @@ export function StudentFormContent({
           session_duration: values.session_duration ?? '',
           equipment: values.equipment ?? '',
           main_goal: values.main_goal ?? '',
-          pathology: values.pathology ?? 'no',
+          pathology: values.pathology || 'no',
           pathology_detail: emptyToNull(values.pathology_detail),
           discomfort_exercises: values.discomfort_exercises ?? '',
           four_meals: values.four_meals ?? '',
@@ -228,7 +247,7 @@ export function StudentFormContent({
       phone: phoneCanon,
       birth_date: emptyToNull(values.birth_date),
       level: values.level,
-      gender: values.gender ?? null,
+      gender: values.gender || null,
       status: values.status,
       plan_end_date: emptyToNull(values.plan_end_date),
       notes: emptyToNull(values.notes),
@@ -541,7 +560,33 @@ export function StudentFormContent({
     >
       <FormErrorSummary errors={errors} />
 
-      {isModal ? (
+      {!showAll ? (
+        <div className="space-y-8">
+          <FormSection title="Datos personales" className={secClass}>
+            <div className={g2}>
+              <Input label="Nombre completo" required error={errors.full_name?.message} {...register('full_name')} />
+              <Input label="Teléfono" type="tel" placeholder={STUDENT_PHONE_FORMAT_HINT} hint={PHONE_HINT} error={errors.phone?.message} {...register('phone')} />
+              <Input label="Email" type="email" error={errors.email?.message} {...register('email')} />
+              <Select
+                label="Género"
+                options={[
+                  { value: 'M', label: 'Masculino' },
+                  { value: 'F', label: 'Femenino' },
+                  { value: 'otro', label: 'Otro' },
+                ]}
+                placeholder="Seleccionar"
+                {...register('gender')}
+              />
+            </div>
+          </FormSection>
+          <FormSection title="Lo que contestó en la web" className={secClass}>
+            <Textarea label="Notas internas" className="min-h-[16rem]" {...register('notes')} />
+          </FormSection>
+          <Button type="button" variant="ghost" size="sm" onClick={() => setShowAll(true)}>
+            Cargar más datos (opcional)
+          </Button>
+        </div>
+      ) : isModal ? (
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-2 lg:gap-x-16 xl:gap-x-20 lg:items-start">
           <div className="flex min-w-0 flex-col gap-10">
             <FormSection title="Datos personales" className={secClass}>

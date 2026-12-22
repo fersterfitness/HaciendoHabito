@@ -153,17 +153,24 @@ interface RequestForStudent {
   form_dia_pago?: string | null
 }
 
+/** WhatsApp como lo escribe el cliente («11 2345-6789», «+54 9 11…») al formato de la ficha. Si no se reconoce, queda igual. */
+function toStudentPhone(raw: string): string {
+  const national = raw.replace(/\D/g, '').replace(/^(?:00)?54/, '').replace(/^9(?=\d{10}$)/, '').replace(/^0/, '')
+  if (national.length !== 10) return raw.trim()
+  const area = national.startsWith('11') ? 2 : 3
+  return `+54 ${national.slice(0, area)} ${national.slice(area)}`
+}
+
 export function requestToStudentPrefill(r: RequestForStudent): StudentPrefill {
   const day = r.form_dia_pago === 'ultimo' ? 31 : Number(r.form_dia_pago)
-  const price = r.plan_precio > 0 ? ` ($${r.plan_precio.toLocaleString('es-AR')})` : ''
-  const lines = [`Llegó por la web: ${r.plan_titulo}${price}.`, r.deporte ? `Deporte: ${r.deporte}.` : '', r.objetivo ? `Objetivo: ${r.objetivo}` : ''].filter(Boolean)
+  const lines = [r.deporte ? `Deporte: ${r.deporte}.` : '', r.objetivo ? `Objetivo: ${r.objetivo}` : ''].filter(Boolean)
   const answers = (r.form_respuestas ?? []).filter((a) => a.respuesta.trim())
-  if (answers.length) lines.push('', 'Formulario:', ...answers.map((a) => `- ${a.pregunta}: ${a.respuesta}`))
+  for (const a of answers) lines.push('', a.pregunta.trim(), a.respuesta.trim())
   return {
     full_name: r.cliente_nombre.trim(),
     email: r.cliente_email.trim(),
-    phone: r.cliente_whatsapp.trim(),
-    notes: lines.join('\n'),
+    phone: toStudentPhone(r.cliente_whatsapp),
+    notes: lines.join('\n').trim(),
     payment_day: Number.isInteger(day) && day >= 1 && day <= 31 ? day : null,
     monthly_fee: r.plan_duracion === 'mensual' && r.plan_precio > 0 ? r.plan_precio : null,
   }
