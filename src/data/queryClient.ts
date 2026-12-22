@@ -1,4 +1,4 @@
-import { QueryClient } from '@tanstack/react-query'
+import { QueryClient, defaultShouldDehydrateQuery, type Query } from '@tanstack/react-query'
 import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister'
 import { supabase } from '@/lib/supabase'
 import { AUTH_STORAGE_KEY, QUERY_CACHE_STORAGE_KEY } from '@/lib/authSession'
@@ -41,11 +41,21 @@ function storedUserId(): string {
   }
 }
 
+/**
+ * El dashboard por alumno y el semáforo de la lista no se guardan en el navegador: sus datos llevan
+ * `Map`, que al pasar por JSON vuelve como `{}` y rompe la pantalla al recargar.
+ */
+export function shouldPersistQuery(query: Query): boolean {
+  const name = String(query.queryKey[0])
+  return defaultShouldDehydrateQuery(query) && !name.startsWith('dash-') && name !== 'student-list-lights'
+}
+
 export const queryPersistOptions = {
   persister: queryPersister,
   maxAge: PERSIST_MAX_AGE_MS,
+  dehydrateOptions: { shouldDehydrateQuery: shouldPersistQuery },
   // Atada al usuario de la sesión guardada: la copia de otra cuenta nunca se restaura.
-  buster: `v1:${storedUserId()}`,
+  buster: `v2:${storedUserId()}`,
 }
 
 // Al cerrar sesión (o cambiar de usuario) se vacía la caché: en una compu compartida
