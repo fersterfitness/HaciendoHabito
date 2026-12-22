@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase'
+import { fetchAllPages } from '@/lib/routine/trainingMonitor'
 import { toDailyMetrics, type RawDayLog } from './metrics'
 import { trafficLight, type TrafficResult, type TrafficThresholds } from './trafficLight'
 
@@ -72,11 +73,11 @@ export function computeListLights(input: ListLightsInput, t: TrafficThresholds):
 }
 
 const CHUNK = 150
-async function inChunks<T>(ids: string[], fetch: (part: string[]) => PromiseLike<{ data: unknown }>): Promise<T[]> {
+async function inChunks<T>(ids: string[], fetch: (part: string[], from: number, to: number) => PromiseLike<{ data: unknown; error: unknown }>): Promise<T[]> {
   const out: T[] = []
   for (let i = 0; i < ids.length; i += CHUNK) {
-    const { data } = await fetch(ids.slice(i, i + CHUNK))
-    out.push(...((data ?? []) as T[]))
+    const part = ids.slice(i, i + CHUNK)
+    out.push(...(await fetchAllPages<T>((from, to) => fetch(part, from, to))))
   }
   return out
 }
@@ -87,27 +88,29 @@ export async function loadListLightsInput(ownerId: string, studentIds: string[],
   const empty = { studentIds: ids, routines: [], blocks: [], days: [], logs: [], pending: new Map<string, number>(), today }
   if (!ids.length) return empty
   const [routines, income] = await Promise.all([
-    inChunks<ListRoutine>(ids, (part) =>
+    inChunks<ListRoutine>(ids, (part, from, to) =>
       supabase
         .from('routines')
         .select('id, student_id, start_date')
         .eq('owner_id', ownerId)
         .in('status', ['activa', 'por_vencer'])
         .in('student_id', part)
-        .order('start_date', { ascending: false }),
+        .order('start_date', { ascending: false })
+        .order('id')
+        .range(from, to),
     ),
-    inChunks<{ student_id: string }>(ids, (part) =>
-      supabase.from('income').select('student_id').eq('owner_id', ownerId).eq('status', 'pendiente').lte('income_date', today).in('student_id', part),
+    inChunks<{ student_id: string }>(ids, (part, from, to) =>
+      supabase.from('income').select('student_id').eq('owner_id', ownerId).eq('status', 'pendiente').lte('income_date', today).in('student_id', part).order('id').range(from, to),
     ),
   ])
   const rids = routines.map((r) => r.id)
   const [blocks, logs] = await Promise.all([
-    inChunks<ListBlock>(rids, (part) => supabase.from('routine_blocks').select('id, routine_id, sort_order, start_date, end_date').in('routine_id', part)),
-    inChunks<RawDayLog>(rids, (part) => supabase.from('routine_day_logs').select('*').in('routine_id', part).range(0, 9999)),
+    inChunks<ListBlock>(rids, (part, from, to) => supabase.from('routine_blocks').select('id, routine_id, sort_order, start_date, end_date').in('routine_id', part).order('id').range(from, to)),
+    inChunks<RawDayLog>(rids, (part, from, to) => supabase.from('routine_day_logs').select('*').in('routine_id', part).order('routine_day_id').range(from, to)),
   ])
   const days = await inChunks<ListDay>(
     blocks.map((b) => b.id),
-    (part) => supabase.from('routine_days').select('id, block_id').in('block_id', part).range(0, 9999),
+    (part, from, to) => supabase.from('routine_days').select('id, block_id').in('block_id', part).order('id').range(from, to),
   )
   const pending = new Map<string, number>()
   for (const i of income) pending.set(i.student_id, (pending.get(i.student_id) ?? 0) + 1)

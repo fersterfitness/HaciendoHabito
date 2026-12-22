@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase'
+import { fetchAllPages } from '@/lib/routine/trainingMonitor'
 import type { Student, StudentRmRecord } from '@/types/database'
 import { FACTORY_PROFILE, type VolumeData } from '@/lib/volume/volumeData'
 import {
@@ -70,11 +71,13 @@ export async function loadDashboardCore(ownerId: string, studentId: string, toda
   const routines = ((routinesRes.data ?? []) as DashRoutine[]).filter((r) => r.status !== 'borrador' || r.student_enabled_at)
   const ids = routines.map((r) => r.id)
 
-  const [blocksRes, logsRes, incomeRes, rmRes, cyclesRes, pillRes, urgentRes] = await Promise.all([
+  const [blocksRes, dayLogs, incomeRes, rmRes, cyclesRes, pillRes, urgentRes] = await Promise.all([
     ids.length
       ? supabase.from('routine_blocks').select('id, routine_id, name, sort_order, start_date, end_date, phase_type').in('routine_id', ids).order('sort_order')
       : Promise.resolve({ data: [], error: null }),
-    ids.length ? supabase.from('routine_day_logs').select('*').in('routine_id', ids).range(0, 4999) : Promise.resolve({ data: [], error: null }),
+    ids.length
+      ? fetchAllPages<RawDayLog>((from, to) => supabase.from('routine_day_logs').select('*').in('routine_id', ids).order('routine_day_id').range(from, to))
+      : Promise.resolve([] as RawDayLog[]),
     supabase.from('income').select('id').eq('owner_id', ownerId).eq('student_id', studentId).eq('status', 'pendiente').lte('income_date', today),
     supabase.from('student_rm_records').select('*, exercise:exercise_library(id, name)').eq('student_id', studentId).order('tested_at'),
     supabase.from('menstrual_cycles').select('cycle_start_date, cycle_length').eq('student_id', studentId),
@@ -90,10 +93,11 @@ export async function loadDashboardCore(ownerId: string, studentId: string, toda
 
   const blocks = (blocksRes.data ?? []) as BlockRow[]
   const blockIds = blocks.map((b) => b.id)
-  const daysRes = blockIds.length
-    ? await supabase.from('routine_days').select('id, block_id, day_name, sort_order').in('block_id', blockIds).order('sort_order')
-    : { data: [] as DayRow[] }
-  const dayRows = (daysRes.data ?? []) as DayRow[]
+  const dayRows = blockIds.length
+    ? await fetchAllPages<DayRow>((from, to) =>
+        supabase.from('routine_days').select('id, block_id, day_name, sort_order').in('block_id', blockIds).order('sort_order').order('id').range(from, to),
+      )
+    : []
 
   const weekOfBlock = new Map<string, number>()
   const spans: RoutineSpan[] = routines.map((r) => {
@@ -135,7 +139,7 @@ export async function loadDashboardCore(ownerId: string, studentId: string, toda
     routines,
     spans,
     activeId: active?.id ?? null,
-    days: toDailyMetrics((logsRes.data ?? []) as RawDayLog[], weekOfDay),
+    days: toDailyMetrics(dayLogs, weekOfDay),
     plannedDays,
     dayInfo,
     pendingPayments: incomeRes.error ? 0 : (incomeRes.data ?? []).length,
@@ -193,21 +197,40 @@ export async function loadTrainingDetail(core: Pick<DashCore, 'routines' | 'dayI
   if (!ids.length || !dayIds.length) return { sets: [], planned: [], feedback: [] }
   const exRows: ExRow[] = []
   for (let i = 0; i < dayIds.length; i += 150) {
-    const { data } = await supabase
-      .from('routine_exercises')
-      .select('id, day_id, exercise_id, sets, rir, rpe, percent_rm, exercise:exercise_library(name)')
-      .in('day_id', dayIds.slice(i, i + 150))
-    exRows.push(...((data ?? []) as unknown as ExRow[]))
+    const part = dayIds.slice(i, i + 150)
+    const rows = await fetchAllPages<ExRow>((from, to) =>
+      supabase
+        .from('routine_exercises')
+        .select('id, day_id, exercise_id, sets, rir, rpe, percent_rm, exercise:exercise_library(name)')
+        .in('day_id', part)
+        .order('id')
+        .range(from, to),
+    )
+    exRows.push(...rows)
   }
-  const [logsRes, fbRes] = await Promise.all([
-    supabase.from('routine_exercise_logs').select('routine_exercise_id, routine_id, weight_kg, reps, completed, created_at').in('routine_id', ids).range(0, 9999),
-    supabase.from('routine_exercise_feedback').select('routine_exercise_id, note, effort, updated_at').in('routine_id', ids).range(0, 2999),
+  const [setRows, fbRows] = await Promise.all([
+    fetchAllPages<LogRow>((from, to) =>
+      supabase
+        .from('routine_exercise_logs')
+        .select('routine_exercise_id, routine_id, weight_kg, reps, completed, created_at')
+        .in('routine_id', ids)
+        .order('id')
+        .range(from, to),
+    ),
+    fetchAllPages<FbRow>((from, to) =>
+      supabase
+        .from('routine_exercise_feedback')
+        .select('routine_exercise_id, note, effort, updated_at')
+        .in('routine_id', ids)
+        .order('routine_exercise_id')
+        .range(from, to),
+    ),
   ])
   const exById = new Map(exRows.map((e) => [e.id, e]))
   // Fecha real de la serie: la del día cerrado si existe; si no, cuando la anotó.
   const doneDate = new Map(core.days.map((d) => [d.routineDayId, d.date]))
   const sets: SetLog[] = []
-  for (const l of (logsRes.data ?? []) as LogRow[]) {
+  for (const l of setRows) {
     const ex = exById.get(l.routine_exercise_id)
     if (!ex) continue
     const info = core.dayInfo.get(ex.day_id)
@@ -236,7 +259,7 @@ export async function loadTrainingDetail(core: Pick<DashCore, 'routines' | 'dayI
       rpe: e.rpe,
       percentRm: e.percent_rm,
     })),
-    feedback: ((fbRes.data ?? []) as FbRow[])
+    feedback: fbRows
       .filter((f) => f.note.trim() || f.effort != null)
       .map((f) => ({
         routineExerciseId: f.routine_exercise_id,
@@ -368,12 +391,22 @@ export interface HabitsData {
 /** Hábitos asignados al alumno (y los que marcó aunque ya no los tenga) con sus registros del último año. */
 export async function loadHabits(studentId: string, today: string): Promise<HabitsData> {
   const from = `${Number(today.slice(0, 4)) - 1}${today.slice(4)}`
-  const [selRes, logRes] = await Promise.all([
+  const [selRes, logRows] = await Promise.all([
     supabase.from('student_habit_selections').select('habit_id, created_at').eq('student_id', studentId),
-    supabase.from('habit_logs').select('habit_id, log_date').eq('student_id', studentId).gte('log_date', from).lte('log_date', today).range(0, 9999),
+    fetchAllPages<{ habit_id: string; log_date: string }>((first, last) =>
+      supabase
+        .from('habit_logs')
+        .select('habit_id, log_date')
+        .eq('student_id', studentId)
+        .gte('log_date', from)
+        .lte('log_date', today)
+        .order('log_date')
+        .order('habit_id')
+        .range(first, last),
+    ),
   ])
   const sels = (selRes.data ?? []) as { habit_id: string; created_at: string | null }[]
-  const logs = ((logRes.data ?? []) as { habit_id: string; log_date: string }[]).map((l) => ({ habitId: l.habit_id, date: l.log_date }))
+  const logs = logRows.map((l) => ({ habitId: l.habit_id, date: l.log_date }))
   const ids = [...new Set([...sels.map((s) => s.habit_id), ...logs.map((l) => l.habitId)])]
   if (!ids.length) return { habits: [], logs: [] }
   const { data } = await supabase.from('habits').select('id, name, sort_order').in('id', ids).order('sort_order')
