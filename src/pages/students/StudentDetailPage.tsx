@@ -842,6 +842,11 @@ export function StudentDetailView({
             <p className="truncate text-sm font-semibold text-ink-primary">{student.full_name}</p>
           </div>
           <div className="flex shrink-0 items-center gap-1">
+            {IS_V2 && showRoutineTab && id ? (
+              <Button type="button" size="sm" variant="secondary" icon={<BarChart3 className="h-3.5 w-3.5" />} onClick={() => navigate(`/students/${id}/dashboard`)}>
+                Dashboard
+              </Button>
+            ) : null}
             <Button
               type="button"
               variant="ghost"
@@ -876,7 +881,7 @@ export function StudentDetailView({
         {v2Page && showRoutineTab && id ? (
           <div className="flex justify-end">
             <Button type="button" size="sm" variant="secondary" icon={<BarChart3 className="h-3.5 w-3.5" />} onClick={() => navigate(`/students/${id}/dashboard`)}>
-              Dashboard (prueba)
+              Dashboard
             </Button>
           </div>
         ) : null}

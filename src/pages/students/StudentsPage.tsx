@@ -51,6 +51,7 @@ import { Input } from '@/components/ui/Input'
 import { DirectoryPageShell } from '@/components/directory/DirectoryPageShell'
 import { StudentAvatar } from '@/components/students/StudentAvatar'
 import { StudentCardsV2 } from './StudentCardsV2'
+import { canSeeTraining } from '@/config/navigation'
 import { RoutineWeekSquares } from '@/components/checkIn/RoutineWeekSquares'
 import { loadBlockCountsByRoutine, loadWeekStatusByOwner, weekStatusOrEmpty } from '@/lib/checkIn/routineWeekProgress'
 import { loadRmTestWeeksByOwner, RM_TEST_EVERY_WEEKS } from '@/lib/checkIn/rmTestReminder'
@@ -1149,6 +1150,7 @@ export function StudentsPage() {
                 students={visibleForTable}
                 selectedStudentId={selectedStudentId}
                 onOpen={(studentId) => setSelectedStudentId(studentId)}
+                onDashboard={canSeeTraining(role) ? (studentId) => navigate(`/students/${studentId}/dashboard`) : undefined}
                 onAvatarUpdated={() => { void fetchStudents(search) }}
                 activeRoutineStudentIds={activeRoutineStudentIds}
                 weekByStudent={weekByStudent}

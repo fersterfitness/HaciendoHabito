@@ -1,4 +1,4 @@
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, BarChart3 } from 'lucide-react'
 import { StudentAvatar } from '@/components/students/StudentAvatar'
 import { Button } from '@/components/ui/Button'
 import { weekStatusOrEmpty } from '@/lib/checkIn/routineWeekProgress'
@@ -60,6 +60,7 @@ export function StudentCardsV2({
   students,
   selectedStudentId,
   onOpen,
+  onDashboard,
   onAvatarUpdated,
   activeRoutineStudentIds,
   weekByStudent,
@@ -72,6 +73,8 @@ export function StudentCardsV2({
   students: Student[]
   selectedStudentId: string | null
   onOpen: (id: string) => void
+  /** Abre el dashboard del alumno; sin esto (nutricionista) no se muestra. */
+  onDashboard?: (id: string) => void
   onAvatarUpdated: () => void
   activeRoutineStudentIds: Set<string>
   weekByStudent: Map<string, LatestWeekStatus>
@@ -143,9 +146,16 @@ export function StudentCardsV2({
               </p>
             ) : null}
 
-            <Button type="button" variant="secondary" size="sm" className="mt-auto w-full" icon={<ArrowRight className="h-3.5 w-3.5" />} iconPosition="right" onClick={() => onOpen(s.id)}>
-              Abrir ficha
-            </Button>
+            <div className="mt-auto flex gap-2">
+              {onDashboard ? (
+                <Button type="button" variant="secondary" size="sm" className="flex-1" icon={<BarChart3 className="h-3.5 w-3.5" />} onClick={() => onDashboard(s.id)}>
+                  Dashboard
+                </Button>
+              ) : null}
+              <Button type="button" variant="secondary" size="sm" className="flex-1" icon={<ArrowRight className="h-3.5 w-3.5" />} iconPosition="right" onClick={() => onOpen(s.id)}>
+                Abrir ficha
+              </Button>
+            </div>
           </li>
         )
       })}

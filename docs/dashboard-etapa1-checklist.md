@@ -8,7 +8,7 @@ Rama: `feature/dashboard-alumno` (sin mergear a main).
 
 ## Hecho (sin SQL)
 
-- [x] Pantalla nueva `/students/:id/dashboard` (`src/pages/students/dashboard/`), con el botón «Dashboard (prueba)» en la ficha v2 del alumno. Es la única línea que se tocó de una pantalla existente.
+- [x] Pantalla nueva `/students/:id/dashboard` (`src/pages/students/dashboard/`), con el botón «Dashboard» en la tarjeta de cada alumno de la lista, en el panel lateral y en la ficha completa (22/12: antes estaba solo en la ficha completa y no se encontraba).
 - [x] Columna fija: ficha, semáforo con su motivo y umbrales editables (se guardan en el navegador), tareas con este alumno (las mismas `trainer_tasks` del Inicio) y alertas.
 - [x] Selector de período: Día, Semana (de la rutina si hoy cae en una, si no calendario; dice cuál usa), Mes, Año y Rutina, con flechas para ir hacia atrás. Los días sin dato son huecos y los promedios los ignoran.
 - [x] Resumen: indicadores con variación contra el período anterior, estrés/molestias/esfuerzo (con «molestias una semana después»), figura muscular, comparación con la rutina anterior y últimos eventos.
