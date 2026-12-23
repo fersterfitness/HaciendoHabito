@@ -4,7 +4,7 @@ import { fetchPaymentContacts } from '@/data/marketplaceIncome'
 import { paymentWhatsAppMessage, pctLabel, splitAmount, type PaymentContact } from '@/lib/marketplaceIncome'
 import toast from 'react-hot-toast'
 import { ArrowLeft, ArrowUpRight, BadgeCheck, Camera, Check, ChevronDown, ClipboardList, Copy, ExternalLink, Plus, Trash2, Users } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/Button'
 import { Input, Select, Textarea } from '@/components/ui/Input'
 import { Modal } from '@/components/ui/Modal'
@@ -890,7 +890,11 @@ function RequestsTab({ requests, professionalName }: { requests: MarketplaceRequ
                   <>
                     {r.estado === 'aceptada' ? (
                       <Button asChild variant="secondary">
-                        <Link to={`/students?create=1&solicitud=${r.id}`}>Crear alumno</Link>
+                        {r.student_id ? (
+                          <Link to={`/students/${r.student_id}`}>Ver ficha</Link>
+                        ) : (
+                          <Link to={`/students?create=1&solicitud=${r.id}`}>Crear alumno</Link>
+                        )}
                       </Button>
                     ) : null}
                     <Button variant="ghost" onClick={() => change(r.id, 'contactada')}>
@@ -1348,7 +1352,11 @@ export function MyMarketplacePage() {
     }
   })
   const [openTab, setOpenTab] = useState<Tab>('perfil')
+  // Desde el Inicio o la campanita (?solicitud=<id>): abre las Solicitudes del profesional que la recibió.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const requestId = searchParams.get('solicitud')
   const setSelected = (next: string | null, tab: Tab = 'perfil') => {
+    if (requestId) setSearchParams({}, { replace: true })
     setSelectedState(next)
     setOpenTab(tab)
     try {
@@ -1367,7 +1375,8 @@ export function MyMarketplacePage() {
   }
   // El profesional invitado: su único perfil es el propio y lo cargó otra cuenta. Entra directo a su página.
   const onlyMine = professionals.length === 1 && professionals[0].user_id === user?.id && professionals[0].managed_by !== user?.id ? professionals[0] : null
-  const current = onlyMine ?? (selected && selected !== 'new' ? (professionals.find((p) => p.id === selected) ?? null) : null)
+  const requested = requestId ? (professionals.find((p) => p.requests.some((r) => r.id === requestId)) ?? null) : null
+  const current = onlyMine ?? requested ?? (selected && selected !== 'new' ? (professionals.find((p) => p.id === selected) ?? null) : null)
   const editing = Boolean(current) || (selected === 'new' && !onlyMine)
   const pendingRequests = professionals.reduce((a, p) => a + p.requests.filter((r) => r.estado === 'nueva').length, 0)
   const pendingInvites = professionals.filter((p) => accessState(p, user?.id) === 'invitado').length
@@ -1425,10 +1434,10 @@ export function MyMarketplacePage() {
         </div>
       ) : editing ? (
         <Editor
-          key={current?.id ?? 'new'}
+          key={`${current?.id ?? 'new'}${requested ? ':solicitudes' : ''}`}
           professional={current}
           ctx={ctx}
-          initialTab={openTab}
+          initialTab={requested ? 'solicitudes' : openTab}
           onBack={onlyMine ? null : () => setSelected(null)}
           onCreated={(id, next) => setSelected(id, next)}
         />

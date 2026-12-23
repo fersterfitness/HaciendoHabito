@@ -22,6 +22,8 @@ import { FuerzaVolumenTab } from './tabs/FuerzaVolumenTab'
 import { CuerpoTab } from './tabs/CuerpoTab'
 import { TimelineTab } from './tabs/TimelineTab'
 import { CierreTab } from './tabs/CierreTab'
+import { StudentQuestionnaireCard } from '@/components/students/StudentQuestionnaireCard'
+import { FersterStudentIntakePanel } from '@/components/students/FersterStudentIntakePanel'
 
 const PERIODS: { value: DashPeriod; label: string }[] = [
   { value: 'day', label: 'Día' },
@@ -123,7 +125,7 @@ export function StudentDashboardPage() {
               <div className="-mx-4 overflow-x-auto px-4 scrollbar-hide lg:mx-0 lg:px-0">
                 <SegmentedV2 value={tab} onChange={setTab} options={DASH_TABS} />
               </div>
-              <div className="flex flex-wrap items-center gap-2">
+              {tab === 'datos' ? null : <div className="flex flex-wrap items-center gap-2">
                 <SegmentedV2
                   size="sm"
                   value={period}
@@ -145,7 +147,7 @@ export function StudentDashboardPage() {
                     <ChevronRight className="h-4 w-4" />
                   </Button>
                 </div>
-              </div>
+              </div>}
               {tab === 'resumen' ? <ResumenTab ctx={ctx} /> : null}
               {tab === 'rutina' ? <RutinaTab ctx={ctx} /> : null}
               {tab === 'bienestar' ? <BienestarTab ctx={ctx} /> : null}
@@ -153,6 +155,12 @@ export function StudentDashboardPage() {
               {tab === 'cuerpo' ? <CuerpoTab ctx={ctx} /> : null}
               {tab === 'linea' ? <TimelineTab ctx={ctx} /> : null}
               {tab === 'cierre' ? <CierreTab ctx={ctx} /> : null}
+              {tab === 'datos' ? (
+                <>
+                  <StudentQuestionnaireCard student={ctx.core.student} />
+                  <FersterStudentIntakePanel student={ctx.core.student} />
+                </>
+              ) : null}
               {tab === 'resumen' ? (
                 <div className="2xl:hidden">
                   <LatestEvents ctx={ctx} onOpenAll={() => setTab('linea')} />

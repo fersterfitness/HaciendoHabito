@@ -332,6 +332,34 @@ export function useDeletePlan() {
   })
 }
 
+export type NewWebRequest = { id: string; cliente_nombre: string; plan_titulo: string; created_at: string; profesional: string }
+
+/** Solicitudes «nuevas» de los perfiles que maneja esta cuenta, para el Inicio. */
+export async function fetchNewWebRequests(userId: string): Promise<NewWebRequest[]> {
+  const profs = await supabase.from('marketplace_professionals').select('id, nombre').or(`managed_by.eq.${userId},user_id.eq.${userId}`)
+  if (profs.error) throw profs.error
+  const names = new Map((profs.data as { id: string; nombre: string }[]).map((p) => [p.id, p.nombre]))
+  if (!names.size) return []
+  const { data, error } = await supabase
+    .from('marketplace_requests')
+    .select('id, cliente_nombre, plan_titulo, created_at, professional_id')
+    .in('professional_id', [...names.keys()])
+    .eq('estado', 'nueva')
+    .order('created_at', { ascending: false })
+    .limit(20)
+  if (error) throw error
+  return (data as (Omit<NewWebRequest, 'profesional'> & { professional_id: string })[]).map(({ professional_id, ...r }) => ({
+    ...r,
+    profesional: names.get(professional_id) ?? '',
+  }))
+}
+
+/** Enlaza la solicitud con el alumno creado: su ficha y su dashboard muestran lo que contestó. */
+export async function linkRequestToStudent(requestId: string, studentId: string): Promise<void> {
+  const { error } = await supabase.from('marketplace_requests').update({ student_id: studentId }).eq('id', requestId)
+  if (error) throw error
+}
+
 export function useSetRequestStatus() {
   const qc = useQueryClient()
   return useMutation({

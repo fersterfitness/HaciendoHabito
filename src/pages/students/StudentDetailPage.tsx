@@ -35,6 +35,7 @@ import { StudentPlanCard } from '@/components/students/StudentPlanCard'
 import { AssignPlanModal } from '@/components/students/AssignPlanModal'
 import { AssignPresetRoutineModal } from '@/components/routines/AssignPresetRoutineModal'
 import { FersterStudentIntakePanel } from '@/components/students/FersterStudentIntakePanel'
+import { StudentQuestionnaireCard } from '@/components/students/StudentQuestionnaireCard'
 import { PsychologistStudentIntakePanel } from '@/components/students/PsychologistStudentIntakePanel'
 import { StudentProgressPhotosSection } from '@/components/students/StudentProgressPhotosSection'
 import { SegmentedControl } from '@/components/ui/SegmentedControl'
@@ -968,6 +969,7 @@ export function StudentDetailView({
         {!v2Page ? profileSection : null}
         {v2Page ? notesSection : null}
 
+        {IS_V2 ? <StudentQuestionnaireCard student={student} /> : null}
         <FersterStudentIntakePanel student={student} />
         <PsychologistStudentIntakePanel student={student} />
 

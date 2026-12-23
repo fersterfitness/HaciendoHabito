@@ -73,7 +73,7 @@ describe('formulario del profesional para el cliente (feedback nov19, tanda 6)',
     await act(async () => form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
     expect(submitRequestForm).not.toHaveBeenCalled()
     expect(host.textContent).toContain('Completá esta pregunta.')
-    expect(host.textContent).toContain('Elegí qué día del mes vas a pagar.')
+    expect(host.textContent).toContain('Elegí el día que te quede más cómodo.')
 
     await act(async () => setValue(host.querySelector('input:not([type])') as HTMLInputElement, '28'))
     await act(async () => (host.querySelector('input[type="radio"][value="Sí"]') as HTMLInputElement).click())

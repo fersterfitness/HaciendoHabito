@@ -55,6 +55,7 @@ import { MenuPatientPicker } from '@/components/nutrition/SeasonalMenusV2'
 import type { SeasonalMenuTemplate } from '@/lib/nutrition/seasonalMenuLibrary'
 import { GettingStartedV2 } from '@/components/dashboard/GettingStartedV2'
 import { UrgentMessagesPanelV2 } from '@/components/dashboard/UrgentMessagesPanelV2'
+import { WebRequestsPanelV2 } from '@/components/dashboard/WebRequestsPanelV2'
 import { TrainingAlertsPanelV2 } from '@/components/dashboard/TrainingAlertsPanelV2'
 import { TrainingLiveTileV2 } from '@/components/dashboard/TrainingMonitorCardV2'
 import { MonthReviewsPanelV2 } from '@/components/dashboard/MonthReviewsPanelV2'
@@ -891,6 +892,11 @@ export function DashboardV2Page() {
         {user ? (
           <div className="mb-8 empty:hidden">
             <UrgentMessagesPanelV2 ownerId={user.id} onOpenStudent={(sid) => navigate(`/students/${sid}`)} onOpenRoutine={(rid) => navigate(`/routines/${rid}`)} />
+          </div>
+        ) : null}
+        {user ? (
+          <div className="mb-8 empty:hidden">
+            <WebRequestsPanelV2 userId={user.id} onOpen={(rid) => navigate(`/mi-pagina?solicitud=${rid}`)} />
           </div>
         ) : null}
         {user && trains ? (

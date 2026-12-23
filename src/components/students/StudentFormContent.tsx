@@ -1,5 +1,5 @@
 import { normalizePersonName } from '@/lib/personName'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -21,6 +21,7 @@ import { useAuthStore } from '@/stores/authStore'
 import { IS_V2 } from '@/lib/uiVersion'
 import { cn } from '@/lib/utils'
 import type { StudentPrefill } from '@/lib/marketplaceForm'
+import type { Student } from '@/types/database'
 
 const PHONE_HINT = `Formato: ${STUDENT_PHONE_FORMAT_HINT} (solo dígitos, +54, espacios entre bloques).`
 
@@ -157,9 +158,12 @@ export function StudentFormContent({
       level: 'inicial',
       status: 'activo',
       ...EMPTY_SELECTS,
-      ...(prefill ? { full_name: prefill.full_name, email: prefill.email, phone: prefill.phone, notes: prefill.notes } : {}),
+      ...(prefill ? { full_name: prefill.full_name, email: prefill.email, phone: prefill.phone, birth_date: prefill.birth_date, notes: prefill.notes } : {}),
     },
   })
+
+  /** Cuestionario guardado del alumno que se edita; `undefined` mientras no cargó. */
+  const savedIntake = useRef<Student['intake_ferster'] | undefined>(undefined)
 
   const genderValue = useWatch({ control, name: 'gender' })
   const pathologyValue = useWatch({ control, name: 'pathology' })
@@ -174,6 +178,7 @@ export function StudentFormContent({
       .then(({ data }) => {
         if (!data) return
         const fi = data.intake_ferster as Record<string, unknown> | null
+        savedIntake.current = data.intake_ferster as Student['intake_ferster']
         reset({
           full_name: data.full_name,
           email: data.email ?? '',
@@ -214,7 +219,9 @@ export function StudentFormContent({
       phoneCanon = canon
     }
 
+    const saved = savedIntake.current
     const hasIntake = !!(
+      saved ||
       values.training_since ||
       values.lifestyle ||
       values.main_goal ||
@@ -223,6 +230,8 @@ export function StudentFormContent({
     const intakeFerster = hasIntake
       ? {
           version: 1,
+          // Al editar se conserva lo que este formulario no muestra (adjuntos, forma de pago).
+          ...saved,
           training_since: values.training_since ?? '',
           days_per_week: Number(values.days_per_week) || 0,
           lifestyle: values.lifestyle ?? '',
@@ -230,14 +239,14 @@ export function StudentFormContent({
           session_duration: values.session_duration ?? '',
           equipment: values.equipment ?? '',
           main_goal: values.main_goal ?? '',
-          pathology: values.pathology || 'no',
+          pathology: values.pathology ?? '',
           pathology_detail: emptyToNull(values.pathology_detail),
           discomfort_exercises: values.discomfort_exercises ?? '',
           four_meals: values.four_meals ?? '',
           sleep_hours: values.sleep_hours ?? '',
           supplements: values.supplements ?? '',
           gender_other: emptyToNull(values.gender_other),
-          submitted_at: new Date().toISOString(),
+          submitted_at: saved?.submitted_at ?? new Date().toISOString(),
         }
       : null
 
@@ -261,10 +270,6 @@ export function StudentFormContent({
         values.height_cm !== '' && values.height_cm != null
           ? parseHeightCmFromInput(String(values.height_cm))
           : null,
-      intake_ferster: intakeFerster,
-      profile_id: null,
-      intake_nutrition: null,
-      avatar_path: null,
       ...(!isEditing && prefill
         ? {
             payment_day_from: prefill.payment_day,
@@ -275,10 +280,11 @@ export function StudentFormContent({
     }
 
     if (isEditing && studentId) {
-      const result = await updateStudent(studentId, payload)
+      // Solo lo que se edita acá: la foto, el cuestionario nutricional y el acceso del alumno no se tocan.
+      const result = await updateStudent(studentId, intakeFerster ? { ...payload, intake_ferster: intakeFerster } : payload)
       if (result) onSuccess(studentId)
     } else {
-      const result = await createStudent(payload)
+      const result = await createStudent({ ...payload, intake_ferster: intakeFerster, profile_id: null, intake_nutrition: null, avatar_path: null })
       if (result) onSuccess(result.id)
     }
   }

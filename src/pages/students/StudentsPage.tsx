@@ -58,6 +58,8 @@ import { loadRmTestWeeksByOwner, RM_TEST_EVERY_WEEKS } from '@/lib/checkIn/rmTes
 import type { LatestWeekStatus } from '@/lib/checkIn/latestWeekStatus'
 import { NewStudentModal } from '@/components/students/NewStudentModal'
 import { requestToStudentPrefill, type StudentPrefill } from '@/lib/marketplaceForm'
+import { linkRequestToStudent } from '@/data/marketplace'
+import { queryClient } from '@/data/queryClient'
 import { StudentDeletionHistoryPanel } from '@/components/students/StudentDeletionHistoryPanel'
 import { useAuthStore } from '@/stores/authStore'
 import { supabase } from '@/lib/supabase'
@@ -1238,7 +1240,15 @@ export function StudentsPage() {
         open={showNewStudentModal}
         title={role === 'nutritionist' ? 'Nuevo paciente' : 'Nuevo alumno'}
         onClose={closeNewStudentModal}
-        onCreated={(id) => navigate(`/students/${id}`)}
+        onCreated={(id) => {
+          // Sin la migración 20261223120000 no hay enlace: el alumno queda creado igual.
+          if (requestId) {
+            void linkRequestToStudent(requestId, id)
+              .catch(() => toast.error('El alumno quedó creado, pero no se pudo enlazar su formulario.'))
+              .finally(() => void queryClient.invalidateQueries({ queryKey: ['marketplace'] }))
+          }
+          void navigate(`/students/${id}`)
+        }}
         prefill={prefill}
       />
 

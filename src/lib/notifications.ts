@@ -46,7 +46,7 @@ export function notificationHref(n: Pick<Notification, 'type' | 'linked_table' |
     return '/finances?tab=income'
   }
   if (n.linked_table === 'marketplace_requests') {
-    return '/mi-pagina'
+    return n.linked_id ? `/mi-pagina?solicitud=${n.linked_id}` : '/mi-pagina'
   }
   if (n.type === 'intake_acceso_solicitado' || n.linked_table === 'web_intake_access_requests') {
     return '/#accesos-inscripcion'

@@ -49,6 +49,8 @@ function QuestionField({ q, n, value, error, onChange }: { q: FormQuestion; n: n
       </fieldset>
     )
   }
+  if (q.tipo === 'fecha')
+    return <Input type="date" label={label} required={q.obligatoria} value={value} error={error} onChange={(e) => onChange(e.target.value)} className="h-11" />
   return <Input label={label} required={q.obligatoria} maxLength={300} value={value} error={error} onChange={(e) => onChange(e.target.value)} className="h-11" />
 }
 
@@ -122,7 +124,7 @@ export function MarketplaceRequestFormPage() {
             </span>
             <h1 className="text-3xl font-semibold tracking-tight">¡Listo, {data.cliente_nombre.split(' ')[0]}!</h1>
             <p className="text-base text-ink-secondary">
-              {first} ya tiene tus respuestas. Te pedimos el pago {payDayLabel(payDay)}. Cualquier cambio, avisanos por WhatsApp.
+              {first} ya tiene tus respuestas. Para el abono anotamos {payDayLabel(payDay)}. Cualquier cambio, avisanos por WhatsApp.
             </p>
           </div>
         ) : (

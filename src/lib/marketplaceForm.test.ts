@@ -38,7 +38,7 @@ describe('formulario propio del profesional (feedback nov19, tanda 6)', () => {
 
   it('exige las obligatorias y siempre el día de pago', () => {
     const qs = [q({ id: 'edad', obligatoria: true }), q({ id: 'extra', texto: 'Comentarios' })]
-    expect(answerErrors(qs, {}, '')).toEqual({ edad: 'Completá esta pregunta.', pago: 'Elegí qué día del mes vas a pagar.' })
+    expect(answerErrors(qs, {}, '')).toEqual({ edad: 'Completá esta pregunta.', pago: 'Elegí el día que te quede más cómodo.' })
     expect(answerErrors(qs, { edad: '30' }, 'ultimo')).toEqual({})
     expect(answerErrors(qs, { edad: '30' }, '31')).toHaveProperty('pago')
     expect(buildAnswers(qs, { edad: ' 30 ' })).toEqual([
@@ -47,6 +47,22 @@ describe('formulario propio del profesional (feedback nov19, tanda 6)', () => {
     ])
     expect(payDayLabel('10')).toBe('el día 10 de cada mes')
     expect(payDayLabel('ultimo')).toBe('el último día del mes')
+  })
+})
+
+describe('pregunta de tipo fecha', () => {
+  const nac = q({ id: 'nac', texto: 'Fecha de nacimiento', tipo: 'fecha', obligatoria: true })
+
+  it('se conserva al leerla de la base y se guarda como dd/mm/aaaa', () => {
+    expect(normalizeQuestions([nac])[0]!.tipo).toBe('fecha')
+    expect(buildAnswers([nac], { nac: '1990-05-07' })).toEqual([{ pregunta: 'Fecha de nacimiento', respuesta: '07/05/1990' }])
+    expect(buildAnswers([nac], {})[0]!.respuesta).toBe('')
+  })
+
+  it('la de nacimiento no puede ser futura; otra fecha sí', () => {
+    expect(answerErrors([nac], { nac: '1990-05-07' }, '1')).toEqual({})
+    expect(answerErrors([nac], { nac: '2990-05-07' }, '1')).toEqual({ nac: 'Revisá la fecha.' })
+    expect(answerErrors([{ ...nac, texto: 'Fecha de la carrera' }], { nac: '2990-05-07' }, '1')).toEqual({})
   })
 })
 
@@ -77,6 +93,12 @@ describe('requestToStudentPrefill', () => {
     // El plan y la cuota no van a las notas: la cuota ya queda en el alumno.
     expect(p.notes).toBe('Deporte: Running.\nObjetivo: Bajar tiempos\n\nEdad\n30')
     expect(p.notes).not.toContain('Lesiones')
+  })
+
+  it('con el enlace al alumno no copia las respuestas a las notas, y pasa la fecha de nacimiento', () => {
+    const p = requestToStudentPrefill({ ...base, student_id: null, form_respuestas: [{ pregunta: 'Fecha de nacimiento', respuesta: '07/05/1990' }] })
+    expect(p.notes).toBe('Deporte: Running.\nObjetivo: Bajar tiempos')
+    expect(p.birth_date).toBe('1990-05-07')
   })
 
   it('pasa el WhatsApp al formato que acepta la ficha', () => {

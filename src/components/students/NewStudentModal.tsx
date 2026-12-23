@@ -6,6 +6,7 @@ import { X } from 'lucide-react'
 import { StudentFormContent } from '@/components/students/StudentFormContent'
 import type { StudentPrefill } from '@/lib/marketplaceForm'
 import { cn } from '@/lib/utils'
+import { IS_V2 } from '@/lib/uiVersion'
 import { modalPanelMotionVariants } from '@/lib/modalPanelMotion'
 
 type Props = {
@@ -122,8 +123,10 @@ export function NewStudentModal({ open, title, onClose, onCreated, prefill }: Pr
                 variant="modal"
                 onCancel={onClose}
                 onSuccess={(id) => {
+                  // v2: primero cerrar. Al revés, el cierre cambia la dirección y no deja abrir la ficha.
+                  if (IS_V2) onClose()
                   onCreated(id)
-                  onClose()
+                  if (!IS_V2) onClose()
                 }}
               />
             </div>

@@ -103,6 +103,8 @@ export interface MarketplaceRequest {
   form_respuestas?: { pregunta: string; respuesta: string }[] | null
   form_dia_pago?: string | null
   form_enviado_at?: string | null
+  /** Alumno creado desde esta solicitud (20261223120000). Sin la migración no viene. */
+  student_id?: string | null
   /** Pago confirmado por el administrador (20261127120000). Sin la migración no viene. */
   pago_confirmado_at?: string | null
   /** Porcentaje del administrador al confirmar el pago (20261128140000). */

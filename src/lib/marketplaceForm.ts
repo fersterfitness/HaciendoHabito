@@ -6,7 +6,7 @@
 
 export const FORMS_MIGRATION = '20261126120000_marketplace_formularios.sql'
 
-export type FormQuestionType = 'corta' | 'larga' | 'opciones' | 'si_no'
+export type FormQuestionType = 'corta' | 'larga' | 'opciones' | 'si_no' | 'fecha'
 
 export interface FormQuestion {
   id: string
@@ -27,6 +27,7 @@ export const FORM_QUESTION_TYPES: { value: FormQuestionType; label: string }[] =
   { value: 'larga', label: 'Párrafo' },
   { value: 'opciones', label: 'Elegir una opción' },
   { value: 'si_no', label: 'Sí / No' },
+  { value: 'fecha', label: 'Fecha' },
 ]
 
 export const MAX_QUESTIONS = 30
@@ -41,7 +42,7 @@ export const DEFAULT_QUESTIONS: FormQuestion[] = [
   { id: 'disponibilidad', texto: '¿Cuántos días por semana podés entrenar?', tipo: 'opciones', opciones: ['1 o 2', '3', '4', '5 o más'], obligatoria: false },
 ]
 
-export const PAY_DAY_QUESTION = '¿Qué día del mes querés pagar?'
+export const PAY_DAY_QUESTION = '¿Qué día del mes te parece más cómodo para realizar el abono mensual de tu plan?'
 
 /** `'1'`…`'28'` o `'ultimo'`, igual que el formulario de inscripción. */
 export const PAY_DAY_OPTIONS: { value: string; label: string }[] = [
@@ -106,17 +107,32 @@ export function cleanQuestions(qs: FormQuestion[]): FormQuestion[] {
   }))
 }
 
+const isBirthQuestion = (texto: string) => /nacimiento/i.test(texto)
+
+/** Fecha del calendario (`AAAA-MM-DD`) válida; la de nacimiento, además, entre 1900 y hoy. */
+function validDate(q: FormQuestion, iso: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso) || Number.isNaN(Date.parse(iso))) return false
+  return !isBirthQuestion(q.texto) || (iso >= '1900-01-01' && iso <= new Date().toLocaleDateString('sv'))
+}
+
 /** Errores del cliente al enviar, por id de pregunta (`pago` para el día de pago). */
 export function answerErrors(qs: FormQuestion[], answers: Record<string, string>, payDay: string): Record<string, string> {
   const out: Record<string, string> = {}
-  for (const q of qs) if (q.obligatoria && !(answers[q.id] ?? '').trim()) out[q.id] = 'Completá esta pregunta.'
-  if (!PAY_DAY_OPTIONS.some((o) => o.value === payDay)) out.pago = 'Elegí qué día del mes vas a pagar.'
+  for (const q of qs) {
+    const v = (answers[q.id] ?? '').trim()
+    if (q.obligatoria && !v) out[q.id] = 'Completá esta pregunta.'
+    else if (q.tipo === 'fecha' && v && !validDate(q, v)) out[q.id] = 'Revisá la fecha.'
+  }
+  if (!PAY_DAY_OPTIONS.some((o) => o.value === payDay)) out.pago = 'Elegí el día que te quede más cómodo.'
   return out
 }
 
-/** Lo que se guarda: la pregunta como texto, así no cambia si después el profesional la edita. */
+/** Lo que se guarda: la pregunta como texto, así no cambia si después el profesional la edita. Las fechas, dd/mm/aaaa. */
 export function buildAnswers(qs: FormQuestion[], answers: Record<string, string>): FormAnswer[] {
-  return qs.map((q) => ({ pregunta: q.texto, respuesta: (answers[q.id] ?? '').trim().slice(0, MAX_ANSWER_LEN) }))
+  return qs.map((q) => {
+    const v = (answers[q.id] ?? '').trim().slice(0, MAX_ANSWER_LEN)
+    return { pregunta: q.texto, respuesta: q.tipo === 'fecha' ? v.split('-').reverse().join('/') : v }
+  })
 }
 
 export function requestFormUrl(token: string): string {
@@ -133,6 +149,8 @@ export interface StudentPrefill {
   full_name: string
   email: string
   phone: string
+  /** `AAAA-MM-DD`, si contestó su fecha de nacimiento; si no, ''. */
+  birth_date: string
   notes: string
   /** Día del mes (31 = último día), del formulario. */
   payment_day: number | null
@@ -151,6 +169,8 @@ interface RequestForStudent {
   objetivo: string
   form_respuestas?: FormAnswer[] | null
   form_dia_pago?: string | null
+  /** Con 20261223120000 la ficha muestra las respuestas aparte, y no hace falta copiarlas a las notas. */
+  student_id?: string | null
 }
 
 /** WhatsApp como lo escribe el cliente («11 2345-6789», «+54 9 11…») al formato de la ficha. Si no se reconoce, queda igual. */
@@ -165,11 +185,13 @@ export function requestToStudentPrefill(r: RequestForStudent): StudentPrefill {
   const day = r.form_dia_pago === 'ultimo' ? 31 : Number(r.form_dia_pago)
   const lines = [r.deporte ? `Deporte: ${r.deporte}.` : '', r.objetivo ? `Objetivo: ${r.objetivo}` : ''].filter(Boolean)
   const answers = (r.form_respuestas ?? []).filter((a) => a.respuesta.trim())
-  for (const a of answers) lines.push('', a.pregunta.trim(), a.respuesta.trim())
+  if (!('student_id' in r)) for (const a of answers) lines.push('', a.pregunta.trim(), a.respuesta.trim())
+  const birth = answers.find((a) => isBirthQuestion(a.pregunta) && /^\d{2}\/\d{2}\/\d{4}$/.test(a.respuesta.trim()))
   return {
     full_name: r.cliente_nombre.trim(),
     email: r.cliente_email.trim(),
     phone: toStudentPhone(r.cliente_whatsapp),
+    birth_date: birth ? birth.respuesta.trim().split('/').reverse().join('-') : '',
     notes: lines.join('\n').trim(),
     payment_day: Number.isInteger(day) && day >= 1 && day <= 31 ? day : null,
     monthly_fee: r.plan_duracion === 'mensual' && r.plan_precio > 0 ? r.plan_precio : null,

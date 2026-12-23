@@ -6,7 +6,7 @@ import { notificationHref } from './notifications'
 
 describe('notificationHref', () => {
   it('el aviso de alumno confirmado lleva al panel de Mi página web', () => {
-    expect(notificationHref({ type: 'sistema', linked_table: 'marketplace_requests', linked_id: 'x' })).toBe('/mi-pagina')
+    expect(notificationHref({ type: 'sistema', linked_table: 'marketplace_requests', linked_id: 'x' })).toBe('/mi-pagina?solicitud=x')
   })
 
   it('no cambia los links que ya existían', () => {

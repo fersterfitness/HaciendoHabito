@@ -22,7 +22,7 @@ export interface DashCtx {
   openRoutine: (id: string) => void
 }
 
-export type DashTab = 'resumen' | 'rutina' | 'bienestar' | 'fuerza' | 'cuerpo' | 'linea' | 'cierre'
+export type DashTab = 'resumen' | 'rutina' | 'bienestar' | 'fuerza' | 'cuerpo' | 'linea' | 'cierre' | 'datos'
 
 export const DASH_TABS: { value: DashTab; label: string }[] = [
   { value: 'resumen', label: 'Resumen' },
@@ -32,6 +32,7 @@ export const DASH_TABS: { value: DashTab; label: string }[] = [
   { value: 'cuerpo', label: 'Cuerpo y nutrición' },
   { value: 'linea', label: 'Línea de tiempo' },
   { value: 'cierre', label: 'Notas y cierre' },
+  { value: 'datos', label: 'Datos del alumno' },
 ]
 
 /** Semana de la rutina en foco que corresponde a la ventana (o la de hoy, o la última). */
