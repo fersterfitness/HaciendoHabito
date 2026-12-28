@@ -4,7 +4,7 @@ import toast from 'react-hot-toast'
 import { Button } from '@/components/ui/Button'
 import { useAuthStore } from '@/stores/authStore'
 import { copyWhatsAppMessage } from '@/lib/whatsapp'
-import { ensureRoutineShareToken, findRoutineShareToken, ROUTINE_SHARE_CHANGED, sharedRoutineUrl } from '@/lib/routine/sharedRoutine'
+import { ensureRoutineShareToken, findRoutineShareToken, ROUTINE_SHARE_CHANGED, sharedRoutinePreviewUrl, sharedRoutineUrl } from '@/lib/routine/sharedRoutine'
 
 /** The student's stable public link stays visible above every tab in their profile. */
 export function StudentRoutineLinkCard({ studentId }: { studentId: string }) {
@@ -73,7 +73,7 @@ export function StudentRoutineLinkCard({ studentId }: { studentId: string }) {
         </div>
         {loading ? <Loader2 className="h-4 w-4 animate-spin text-ink-muted" aria-label="Cargando enlace" /> : url ? (
           <div className="flex flex-wrap items-center gap-2">
-            <Button asChild variant="primary" size="sm"><a href={url} target="_blank" rel="noopener noreferrer"><ExternalLink className="h-3.5 w-3.5" aria-hidden /> Ver como alumno</a></Button>
+            <Button asChild variant="primary" size="sm"><a href={token ? sharedRoutinePreviewUrl(token) : url} target="_blank" rel="noopener noreferrer" title="Vista previa para vos: sin chequeo obligatorio y sin guardar nada en los datos del alumno."><ExternalLink className="h-3.5 w-3.5" aria-hidden /> Ver como alumno</a></Button>
             <Button type="button" variant="secondary" size="sm" icon={<Copy className="h-3.5 w-3.5" aria-hidden />} onClick={() => void copyWhatsAppMessage(url).then((ok) => ok ? toast.success('Enlace copiado') : toast.error('No se pudo copiar. Seleccioná el enlace y copialo.'))}>Copiar enlace</Button>
           </div>
         ) : error ? (
