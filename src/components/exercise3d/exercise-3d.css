@@ -1,0 +1,92 @@
+/*
+ * Visor 3D del link del alumno: panel nativo que sube desde abajo (en la compu, ventana centrada).
+ * Usa las variables de `.hhr` (public-routine.css). Los selectores llevan `.hhr` adelante porque
+ * `.hhr button` hereda la letra y les ganaría.
+ */
+.hhr.hhr-3d { --spring: cubic-bezier(.32, .72, 0, 1); position: fixed; inset: 0; z-index: 80; min-height: 0; display: flex; align-items: flex-end; justify-content: center; background: rgba(0, 0, 0, .6); animation: hhr-3d-fade .3s ease; transition: background-color .26s ease; }
+.hhr-3d-sheet { position: relative; width: 100%; max-width: 520px; max-height: calc(100dvh - env(safe-area-inset-top) - 12px); display: flex; flex-direction: column; overflow: hidden; border-radius: 28px 28px 0 0; background: #141416; outline: none; animation: hhr-3d-up .42s var(--spring); transition: transform .26s var(--spring); will-change: transform; }
+.hhr-3d.is-closing { background-color: transparent; pointer-events: none; }
+.hhr-3d.is-closing .hhr-3d-sheet { transform: translateY(100%); }
+@keyframes hhr-3d-up { from { transform: translateY(100%); } }
+@keyframes hhr-3d-fade { from { background-color: transparent; } }
+
+/* Cabecera: es también la zona para arrastrar y cerrar. */
+.hhr-3d-head { position: relative; z-index: 2; flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 20px 16px 6px 20px; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+.hhr-3d-grabber { position: absolute; top: 8px; left: 50%; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px; background: rgba(255, 255, 255, .28); }
+.hhr-3d-head h2 { margin: 0; min-width: 0; font-size: 21px; line-height: 1.2; font-weight: 800; letter-spacing: -.025em; overflow-wrap: anywhere; }
+.hhr .hhr-3d-glass { flex: 0 0 auto; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(120, 120, 128, .3); -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6); color: var(--ink); font-size: 14px; font-weight: 700; transition: transform .16s ease, background-color .16s ease; }
+.hhr .hhr-3d-glass:active { transform: scale(.92); }
+.hhr .hhr-3d-glass[aria-pressed='true'] { background: var(--btn); color: var(--on-btn); }
+
+/* Modelo. En pantallas bajas se achica él antes que la lista. La imagen y el canvas ocupan el mismo cuadrado para que el pase no se note. */
+.hhr-3d-stage { position: relative; flex: 0 1000 auto; width: 100%; aspect-ratio: 1; min-height: 160px; background: radial-gradient(circle at 50% 52%, #3A3A42, #141416 70%); }
+.hhr-3d-poster, .hhr-3d-host, .hhr-3d-host canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.hhr-3d-poster { object-fit: contain; transition: opacity .3s ease .12s; }
+.hhr-3d-host { opacity: 0; transition: opacity .22s ease; }
+.hhr-3d-host canvas { touch-action: none; cursor: grab; }
+.hhr-3d-host canvas:active { cursor: grabbing; }
+.hhr-3d-stage.is-ready .hhr-3d-host { opacity: 1; }
+.hhr-3d-stage.is-ready .hhr-3d-poster { opacity: 0; }
+/* Solo aparece si la espera se nota. */
+.hhr-3d-loading { position: absolute; left: 50%; bottom: 20px; width: 64px; height: 3px; margin-left: -32px; border-radius: 2px; overflow: hidden; background: rgba(255, 255, 255, .14); animation: hhr-3d-late .2s ease .5s backwards; }
+.hhr-3d-loading::after { content: ''; position: absolute; inset: 0 60% 0 0; border-radius: 2px; background: var(--ink); animation: hhr-3d-slide 1s ease-in-out infinite alternate; }
+@keyframes hhr-3d-slide { to { transform: translateX(150%); } }
+@keyframes hhr-3d-late { from { opacity: 0; } }
+.hhr-3d-error { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 0 4px 0 16px; border-radius: 999px; white-space: nowrap; font-size: 13px; font-weight: 600; background: rgba(40, 40, 44, .92); }
+.hhr .hhr-3d-error button { min-height: 44px; padding: 0 12px; border: 0; background: none; color: var(--brand-ink); font-size: 13px; font-weight: 700; }
+.hhr-3d-tools { position: absolute; right: 16px; bottom: 14px; display: flex; gap: 8px; }
+.hhr .hhr-3d-sex { position: absolute; left: 16px; bottom: 14px; width: auto; padding: 0 16px; border-radius: 999px; font-size: 13px; }
+
+/* Control segmentado con la pastilla que se desliza. */
+.hhr-3d-seg { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: 14px; background: rgba(120, 120, 128, .22); }
+.hhr-3d-seg::before { content: ''; position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc(50% - 3px); border-radius: 11px; background: #636369; box-shadow: 0 2px 8px rgba(0, 0, 0, .24); transition: transform .3s var(--spring), background-color .2s ease; }
+.hhr-3d-seg[data-at='1']::before { transform: translateX(100%); }
+.hhr .hhr-3d-seg button { position: relative; min-height: 40px; padding: 0 12px; border: 0; background: none; color: var(--ink-2); font-size: 14px; font-weight: 600; transition: color .2s ease; }
+.hhr .hhr-3d-seg button[aria-pressed='true'] { color: #fff; }
+.hhr-3d-compare { position: absolute; left: 16px; bottom: 14px; width: 188px; background: rgba(28, 28, 32, .88); animation: hhr-3d-pop .3s var(--spring); }
+.hhr .hhr-3d-compare button { color: var(--ink); min-height: 38px; padding: 0 6px; font-size: 13px; font-weight: 700; }
+.hhr-3d-compare[data-at='0']::before { background: var(--err); }
+.hhr-3d-compare[data-at='1']::before { background: var(--complete); }
+.hhr .hhr-3d-compare[data-at='0'] button[aria-pressed='true'] { color: #1C0004; }
+.hhr .hhr-3d-compare[data-at='1'] button[aria-pressed='true'] { color: var(--complete-ink); }
+.hhr-3d-compare ~ .hhr-3d-sex { display: none; }
+@keyframes hhr-3d-pop { from { opacity: 0; transform: translateY(8px) scale(.96); } }
+
+/* Lista agrupada: tres filas en las dos solapas, así el panel no cambia de alto. */
+.hhr-3d-body { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; align-content: start; gap: 12px; padding: 14px 16px calc(10px + env(safe-area-inset-bottom)); }
+.hhr-3d-list { min-height: 156px; margin: 0; padding: 0; list-style: none; animation: hhr-3d-late .25s ease; }
+.hhr-3d-list li { background: #1F1F23; }
+.hhr-3d-list li:first-child { border-radius: 16px 16px 0 0; }
+.hhr-3d-list li:last-child { border-radius: 0 0 16px 16px; }
+.hhr-3d-list li + li button { box-shadow: inset 0 1px 0 var(--line); }
+.hhr .hhr-3d-list button { width: 100%; min-height: 52px; padding: 0 16px; border: 0; border-radius: inherit; background: none; color: var(--ink); display: flex; align-items: center; justify-content: space-between; gap: 16px; text-align: left; font-size: 15px; font-weight: 600; transition: background-color .15s ease; }
+.hhr .hhr-3d-list button:disabled { cursor: default; }
+.hhr .hhr-3d-list button:active:not(:disabled), .hhr .hhr-3d-list button[aria-pressed='true'] { background: #2E2E34; }
+.hhr-3d-tick { flex: 0 0 auto; color: var(--brand); opacity: 0; transform: scale(.6); transition: opacity .15s ease, transform .2s var(--spring); }
+.hhr-3d-list [aria-pressed='true'] .hhr-3d-tick { opacity: 1; transform: none; }
+.hhr-3d-bar { flex: 0 0 84px; height: 5px; border-radius: 3px; overflow: hidden; background: rgba(255, 255, 255, .1); }
+.hhr-3d-bar i { display: block; height: 100%; border-radius: 3px; background: var(--brand); }
+.hhr-3d-credit { margin: 0; text-align: center; font-size: 11px; color: var(--muted); }
+.hhr-3d-credit a { color: inherit; }
+
+/* Acceso dentro del ejercicio. */
+.hhr .hhr-3d-entry { width: 100%; min-height: 72px; padding: 8px 14px 8px 8px; border: 1px solid var(--line); border-radius: 18px; background: var(--soft); color: var(--ink); display: flex; align-items: center; gap: 12px; text-align: left; transition: transform .16s ease, background-color .16s ease; }
+.hhr .hhr-3d-entry:active { transform: scale(.985); background: var(--soft-2); }
+.hhr .hhr-3d-entry.is-overlay { position: absolute; right: 16px; bottom: 40px; width: auto; min-height: 44px; padding: 0 16px 0 12px; gap: 8px; border: 0; border-radius: 999px; background: rgba(11, 11, 12, .72); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); color: #F4F4F5; font-size: 14px; font-weight: 700; }
+.hhr .hhr-3d-entry.is-overlay svg { color: inherit; }
+.hhr-3d-entry img { flex: 0 0 auto; width: 56px; height: 56px; border-radius: 12px; background: radial-gradient(circle, #45454D, #232327 75%); }
+.hhr-3d-entry span { flex: 1 1 auto; min-width: 0; display: grid; gap: 1px; }
+.hhr-3d-entry b { font-size: 15px; font-weight: 700; }
+.hhr-3d-entry small { font-size: 12.5px; color: var(--muted); }
+.hhr-3d-entry svg { flex: 0 0 auto; color: var(--muted); }
+
+@media (min-width: 768px) {
+  .hhr.hhr-3d { align-items: center; }
+  .hhr-3d-sheet { max-width: 460px; max-height: calc(100dvh - 48px); border-radius: 28px; }
+  .hhr-3d-grabber { display: none; }
+  .hhr-3d.is-closing .hhr-3d-sheet { transform: translateY(24px); opacity: 0; transition: transform .26s var(--spring), opacity .2s ease; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hhr.hhr-3d, .hhr-3d-sheet, .hhr-3d-compare, .hhr-3d-list { animation: none; }
+  .hhr-3d-sheet, .hhr-3d-seg::before, .hhr-3d-poster, .hhr-3d-host { transition: none; }
+}

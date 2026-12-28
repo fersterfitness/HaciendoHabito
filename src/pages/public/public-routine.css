@@ -1,11 +1,11 @@
 .hhr {
   /* Tema oscuro (2026-11-17, estilo app): fondo casi negro, tarjetas un escalón más claras. */
-  --complete: #C3FF4D; --complete-ink: #172200;
+  --complete: #9FD3A8; --complete-ink: #10210F;
   --canvas: #0B0B0C; --card: #17171A; --soft: #1F1F23; --soft-2: #2A2A2F; --line: #26262B;
   --ink: #F4F4F5; --ink-2: #B4B4BB; --muted: #8A8A92; --faint: #56565D;
-  --accent: #F4F4F5; --accent-soft: #232327; --ring: #FF5A0A;
-  --hero: #000; --err: #FF5D6C; --arc-track: #313136;
-  --brand: #FF5A0A; --brand-ink: #FF8A4D; --brand-soft: rgba(255, 90, 10, .14); --ok: #A3E635;
+  --accent: #F4F4F5; --accent-soft: #232327; --ring: #F08A5B;
+  --hero: #000; --err: #F0777F; --arc-track: #313136;
+  --brand: #F08A5B; --brand-ink: #F4F4F5; --brand-soft: #232327; --ok: #9FD3A8;
   /* Botón neutro: claro sobre el fondo oscuro. */
   --btn: #F4F4F5; --on-btn: #0B0B0C;
   --r-xl: 28px; --r-lg: 24px; --r-md: 18px;
@@ -80,7 +80,6 @@
 .hhr-art { width: 78%; height: 78%; object-fit: contain; filter: drop-shadow(0 6px 8px rgba(17,17,20,.12)); }
 .hhr-art-lg { width: 52px; height: 52px; object-fit: contain; }
 .hhr-photo { width: 100%; height: 100%; object-fit: contain; border-radius: inherit; }
-.hhr-tile-check { position: absolute; right: -4px; bottom: -4px; width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; box-shadow: 0 0 0 3px var(--card); }
 .hhr-empty-card { padding: 30px 22px; text-align: center; display: grid; justify-items: center; gap: 6px; }
 .hhr-empty-card b { margin-top: 8px; font-size: 16px; }
 .hhr-empty-card p { margin: 0; color: var(--ink-2); max-width: 34ch; }
@@ -181,11 +180,6 @@
 .hhr-ex-name { font-size: 16px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.25; overflow-wrap: anywhere; }
 .hhr-ex-tags { display: flex; flex-wrap: wrap; gap: 4px; }
 .hhr-ex-tags span { font-size: 12px; font-weight: 600; color: var(--ink-2); background: var(--soft); border-radius: 8px; padding: 2px 8px; font-variant-numeric: tabular-nums; }
-.hhr-progress { display: flex; align-items: center; gap: 8px; }
-.hhr-progress-track { flex: 1 1 auto; max-width: 200px; height: 6px; border-radius: 99px; background: var(--soft-2); overflow: hidden; }
-.hhr-progress-fill { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width .4s cubic-bezier(.2,.8,.2,1); }
-.hhr-progress-label { font-size: 12px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
-.hhr-ex.is-done .hhr-progress-label { color: var(--ink); }
 .hhr-ex.is-open .hhr-ex-head .hhr-chev { transform: rotate(180deg); }
 .hhr-ex-panel { padding: 4px 20px 20px; display: grid; gap: 12px; animation: hhr-in .2s ease; }
 .hhr-ex-extra { display: grid; gap: 10px; padding: 0 2px; }
@@ -312,9 +306,6 @@
 .hhr-hero-male { background-image: url('/routine/training-hero-male.webp'); }
 .hhr-hero-neutral { background-image: linear-gradient(135deg, #151515, #393939); }
 .hhr-setrow.is-logged .hhr-setcheck { background: var(--complete); border-color: var(--complete); color: var(--complete-ink); }
-.hhr-tile-check { background: var(--complete); color: var(--complete-ink); }
-.hhr-ex.is-done .hhr-progress-fill { background: var(--complete); }
-.hhr-ex.is-done .hhr-progress-label { color: var(--complete-ink); }
 .hhr-day .hhr-arc.is-done { background: var(--complete); border-radius: 50%; color: var(--complete-ink); }
 .hhr-count.is-done { background: var(--complete); color: var(--complete-ink); border-radius: 999px; padding: 5px 9px; }
 .hhr-fb-art.is-done { background: var(--complete); color: var(--complete-ink); }
@@ -322,13 +313,8 @@
 .hhr-ex-info { gap: 7px; }
 .hhr-ex-tags { gap: 3px 8px; }
 .hhr-ex-tags span { padding: 0; background: none; color: var(--muted); font-size: 10px; font-weight: 400; }
-.hhr-progress { gap: 6px; }
-.hhr-progress-track { height: 7px; background: var(--soft-2); max-width: 170px; }
-.hhr-progress-fill { background: #333; }
-.hhr-progress-label { font-size: 9px; white-space: nowrap; font-weight: 500; }
 .hhr-ex-head .hhr-chev { width: 16px; height: 16px; color: var(--muted); }
 .hhr-ex-panel { padding: 6px 16px 16px; gap: 12px; }
-.hhr-register-title { font-size: 10px; color: var(--muted); padding-top: 8px; border-top: 1px solid var(--line); }
 .hhr-notes { font-size: 12px; line-height: 1.6; }
 .hhr-kg { border: 0; border-radius: 16px; }
 .hhr-kg-hint { margin: 0 6px 8px; color: var(--muted); font-size: 11px; line-height: 1.5; }
@@ -400,8 +386,6 @@
   .hhr-movement { width: 96px; height: 96px; }
   .hhr-ex-name { font-size: 16px; }
   .hhr-ex-tags span { font-size: 12px; }
-  .hhr-progress-track { max-width: 220px; }
-  .hhr-progress-label { font-size: 10px; }
   .hhr-ex-panel { padding-inline: 24px; padding-bottom: 24px; }
   .hhr-bar { display: none; }
   .hhr-app.has-bar { padding-bottom: 0; }
@@ -537,7 +521,7 @@
 .hhr .hhr-cta-miss:hover { background: #F7E4E7; }
 .hhr-urgent-hint { margin: 0; text-align: center; font-size: 11.5px; line-height: 1.4; color: var(--muted); }
 .hhr button:focus-visible, .hhr a:focus-visible, .hhr summary:focus-visible, .hhr input:focus-visible { outline-color: var(--brand); }
-.hhr .hhr-progress-fill, .hhr .hhr-fb-bar span, .hhr .hhr-steps span.is-on { background: var(--brand); }
+.hhr .hhr-fb-bar span, .hhr .hhr-steps span.is-on { background: var(--brand); }
 .hhr .hhr-now, .hhr .hhr-dot, .hhr .hhr-fb-badge::before { background: var(--brand); }
 .hhr .hhr-fb-badge { color: var(--brand-ink); }
 .hhr .hhr-avatar { background: var(--brand-soft); color: var(--brand-ink); }
@@ -643,10 +627,10 @@
 .hhr-preview-toggle input { width: 16px; height: 16px; accent-color: var(--brand); }
 
 /* ───────────── Paleta ordenada (2026-11-17) ─────────────
-   Un color por significado. Naranja de marca = lo que se toca o avanza. Verde flúor (--complete) = completado,
-   con texto oscuro encima. Rojo = no completado / urgente, solo en texto e íconos (sin rellenos rosas).
+   Un color por significado. Desde 2026-12-28 las superficies y los botones son neutros, y el naranja (avance, avisos)
+   y el verde (completado) van más suaves y solo en detalles: ver «Paleta neutra» al final. El logo no cambia. Rojo = no completado / urgente, solo en texto e íconos (sin rellenos rosas).
    Todo lo demás en neutros. Las escalas del chequeo (rojo → verde) quedan como están: las pidió el entrenador. */
-.hhr { --complete-soft: rgba(195, 255, 77, .12); }
+.hhr { --complete-soft: rgba(255, 255, 255, .05); }
 
 /* Tarjetas: todas blancas, mismo borde y esquinas. */
 .hhr .hhr-overview { background: var(--card); box-shadow: var(--shadow); }
@@ -670,7 +654,7 @@
 .hhr .hhr-mynote { border: 0; border-left: 3px solid var(--brand); background: var(--soft); }
 .hhr .hhr-mynote-add { border-color: var(--faint); color: var(--ink-2); }
 .hhr .hhr-ex-mynote { color: var(--ink-2); }
-.hhr .hhr-circuit-note { background: var(--card); color: var(--ink); }
+.hhr .hhr-circuit-note:not(.is-default) { background: var(--card); color: var(--ink); }
 .hhr .hhr-setrpe { color: var(--muted); }
 
 /* Avisos y chequeo: un solo acento (naranja), sin amarillos ni violetas. */
@@ -696,7 +680,6 @@
    Pestañas abajo (Entrenar · Progreso · Ciclo · Consulta), franja de marca compacta, días fijos arriba
    y «Terminé este entrenamiento» pegado al pie. En la compu (≥ 1024 px) sigue la vista en dos columnas. */
 .hhr-tabs { display: none; }
-.hhr .hhr-tile-check { box-shadow: 0 0 0 3px var(--card); }
 .hhr .hhr-start { background: #fff; color: #111; }
 .hhr .hhr-overview { border: 1px solid var(--line); }
 .hhr .hhr-ex, .hhr .hhr-card, .hhr .hhr-fb, .hhr .hhr-pay { border: 1px solid var(--line); }
@@ -773,13 +756,10 @@
   .hhr .hhr-ex-head .hhr-tile { width: 56px; height: 56px; border-radius: 12px; }
   .hhr .hhr-ex-head .hhr-movement { width: 56px; height: 56px; }
   .hhr .hhr-ex-head .hhr-tile svg { width: 22px; height: 22px; }
-  .hhr .hhr-tile-check { width: 20px; height: 20px; right: -5px; bottom: -5px; }
   .hhr .hhr-ex-info { gap: 4px; }
   .hhr .hhr-ex-name { font-size: 15px; font-weight: 700; letter-spacing: -.3px; }
   .hhr .hhr-ex-tags span { font-size: 12px; }
   .hhr .hhr-ex-mynote { font-size: 11.5px; }
-  .hhr .hhr-ex-head .hhr-progress { display: none; }
-  .hhr .hhr-setdots { display: flex; gap: 4px; margin-top: 2px; }
   .hhr-setdots i { width: 16px; height: 5px; border-radius: 99px; background: var(--soft-2); }
   .hhr-setdots i.is-on { background: var(--complete); }
   .hhr .hhr-circuit-plus { margin: 0; }
@@ -796,12 +776,11 @@
   .hhr .hhr-ex.is-open .hhr-ex-foot { position: sticky; bottom: 0; z-index: 2; margin: 6px -16px 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: var(--canvas); border-top: 1px solid var(--line); }
   .hhr .hhr-ex.is-open .hhr-kg { background: var(--card); }
   .hhr .hhr-ex.is-open .hhr-setrow.is-logged { background: var(--complete-soft); }
-  .hhr .hhr-ex.is-open .hhr-setno { background: var(--soft-2); }
 }
 @keyframes hhr-sheet { from { transform: translateY(24px); opacity: .4; } }
 @media (max-width: 1023px) {
   .hhr .hhr-ex.is-open .hhr-kgfield input { background: var(--soft-2); }
-  .hhr .hhr-ex.is-open .hhr-setrow.is-logged .hhr-kgfield input { background: rgba(195, 255, 77, .08); }
+  .hhr .hhr-ex.is-open .hhr-setrow.is-logged .hhr-kgfield input { background: var(--complete-soft); }
 }
 
 /* Feedback nov19: rueda del ciclo. */
@@ -909,11 +888,6 @@
 .hhr .hhr-circuit-label { color: var(--brand-ink); }
 
 /* Feedback 12/12 (3, 4, 12, 13): descanso grande con cuenta regresiva, notas más legibles, aviso de detalles y agua. */
-.hhr .hhr-restbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 16px; background: var(--brand-soft); }
-.hhr .hhr-restbar > span { display: grid; gap: 2px; min-width: 0; }
-.hhr .hhr-restbar small { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--brand-ink); }
-.hhr .hhr-restbar b { font-size: 22px; font-weight: 800; letter-spacing: -.01em; color: var(--ink); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.hhr .hhr-restbar button { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; border: 0; border-radius: 999px; padding: 10px 14px; font-size: 14px; font-weight: 700; color: #fff; background: var(--brand); }
 .hhr .hhr-ex-panel .hhr-notes { font-size: 15.5px; line-height: 1.55; color: var(--ink); }
 .hhr .hhr-ex-hint { display: block; margin-top: 2px; font-size: 12px; font-weight: 700; color: var(--brand-ink); }
 .hhr .hhr-water { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-radius: 16px; font-size: 14.5px; font-weight: 700; color: #7dd3fc; background: rgba(14, 165, 233, .14); }
@@ -927,3 +901,231 @@
 .hhr .hhr-guide summary small { font-size: 12px; color: var(--muted); }
 .hhr .hhr-guide[open] .hhr-chev { transform: rotate(180deg); }
 .hhr .hhr-guide p { margin: 0; padding: 0 16px 16px; font-size: 15px; line-height: 1.55; color: var(--ink); white-space: pre-line; overflow-wrap: anywhere; }
+
+/*
+ * Registro de series (2026-12-28): mismo estilo que el visor 3D. Lo primero que se ve son las series; el descanso
+ * vive en el pie, siempre a mano, y lo que se completa después (notas y exigencia) queda abajo.
+ */
+.hhr .hhr-kg { padding: 12px 6px 6px; gap: 8px; border: 0; border-radius: 20px; }
+.hhr .hhr-sets-head, .hhr .hhr-setrow { grid-template-columns: 22px minmax(0, 1fr) 58px 72px 44px; gap: 8px; }
+.hhr .hhr-sets-head { padding: 0 6px; font-size: 12px; align-items: end; }
+.hhr .hhr-sets-head span:first-child { grid-column: 1 / 3; padding-left: 7px; }
+.hhr .hhr-sets-head span:nth-child(2) { display: none; }
+.hhr .hhr-sets-head span:nth-child(4) { grid-column: 4; padding: 0; text-align: center; }
+.hhr .hhr-sets { gap: 0; }
+.hhr .hhr-setrow { min-height: 64px; padding: 8px 6px; border-radius: 14px; background: none; }
+.hhr .hhr-setrow + .hhr-setrow:not(.is-logged) { box-shadow: 0 -1px 0 var(--line); }
+.hhr .hhr-ex .hhr-setrow .hhr-setno { width: 22px; height: auto; background: none; border-radius: 0; font-size: 15px; color: var(--muted); }
+.hhr .hhr-ex .hhr-setrow.is-logged .hhr-setno { color: var(--complete); }
+.hhr .hhr-setrow.is-logged { background: var(--complete-soft); }
+.hhr .hhr-setrow.is-logged .hhr-kgfield input { background: var(--complete-soft); }
+.hhr .hhr-setrow.is-logged + .hhr-setrow.is-logged { margin-top: 3px; }
+.hhr .hhr-settarget { font-size: 14px; font-weight: 600; line-height: 1.3; color: var(--ink); }
+.hhr .hhr-setrpe, .hhr .hhr-setprev { white-space: normal; font-size: 12px; font-weight: 500; }
+.hhr .hhr-kgfield input { height: 48px; padding: 0 6px; border-radius: 13px; text-align: center; font-size: 18px; font-weight: 700; }
+.hhr .hhr-kgfield input:focus { border-color: var(--brand); }
+.hhr .hhr-setcheck { justify-self: center; width: 34px; height: 34px; transition: transform .16s ease, background-color .2s ease, border-color .2s ease; }
+.hhr .hhr-setcheck:active { transform: scale(.88); }
+.hhr .hhr-row-error { font-size: 13px; padding-left: 7px; }
+.hhr .hhr-row-error button { min-height: 36px; padding: 0 6px; }
+.hhr .hhr-kg-hint { margin: 2px 8px 6px; font-size: 12px; }
+
+/* Total o por lado: control segmentado. */
+.hhr .hhr-kgmode { justify-content: space-between; margin: 0 6px 6px; font-size: 14px; }
+.hhr .hhr-kgmode > div { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 3px; border: 0; border-radius: 13px; background: rgba(120, 120, 128, .22); }
+.hhr .hhr-kgmode > div::before { content: ''; position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc(50% - 3px); border-radius: 10px; background: #636369; transition: transform .3s cubic-bezier(.32, .72, 0, 1); }
+.hhr .hhr-kgmode > div[data-at='1']::before { transform: translateX(100%); }
+.hhr .hhr-kgmode label { display: grid; place-items: center; min-height: 36px; padding: 0 14px; font-size: 13px; color: var(--ink-2); }
+.hhr .hhr-kgmode label.is-on { background: none; color: #fff; }
+.hhr .hhr-kgmode small { font-size: 12px; }
+
+/* Video, nota propia vacía y comentario: acciones secundarias, todas iguales. */
+.hhr .hhr-ex-panel .hhr-video, .hhr .hhr-ex-panel .hhr-mynote-add, .hhr .hhr-exfb-add { justify-self: stretch; width: 100%; display: flex; align-items: center; justify-content: flex-start; gap: 10px; height: auto; min-height: 50px; padding: 8px 16px; border: 0; border-radius: 16px; background: var(--card); color: var(--ink); font-size: 14px; font-weight: 600; text-align: left; transition: background-color .15s ease; }
+.hhr .hhr-ex-panel .hhr-video:active, .hhr .hhr-ex-panel .hhr-mynote-add:active, .hhr .hhr-exfb-add:active { background: var(--soft-2); }
+.hhr .hhr-ex-panel .hhr-video svg, .hhr .hhr-ex-panel .hhr-mynote-add svg, .hhr .hhr-exfb-add svg { flex: 0 0 auto; width: 17px; height: 17px; color: var(--muted); }
+.hhr .hhr-ex-panel .hhr-mynote-edit { min-height: 36px; font-size: 13px; }
+.hhr .hhr-ex-panel .hhr-mynote-save { min-height: 44px; border-radius: 999px; padding: 0 18px; }
+.hhr .hhr-mynote.is-empty { border: 0; background: none; }
+.hhr .hhr-coachnote { border: 0; border-left: 3px solid var(--ink); }
+.hhr .hhr-coachnote-hide { min-height: 36px; font-size: 13px; }
+.hhr .hhr-coachnote-hide input { width: 20px; height: 20px; }
+.hhr .hhr-coachnote-title, .hhr .hhr-mynote-title { font-size: 12px; font-weight: 700; letter-spacing: 0; text-transform: none; }
+.hhr .hhr-exfb { gap: 14px; margin: 0; padding: 0; border: 0; }
+.hhr .hhr-exfb .hhr-exfb-title { font-size: 14px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--ink); }
+.hhr .hhr-exfb .hhr-borg-hint, .hhr .hhr-exfb .hhr-save { font-size: 12px; }
+.hhr .hhr-exfb .hhr-save:empty { display: none; }
+.hhr .hhr-exfb .hhr-scale button { height: 44px; background: var(--card); }
+.hhr .hhr-exfb .hhr-scale button[aria-pressed='true'] { background: var(--btn); }
+.hhr .hhr-exfb textarea { background: var(--card); }
+
+/* Pie: descanso a la izquierda y el próximo ejercicio, que se enciende al completar las series. */
+.hhr .hhr-ex-actions { display: flex; gap: 8px; min-width: 0; }
+.hhr .hhr-rest-start { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 0 18px 0 16px; border: 0; border-radius: 18px; background: var(--soft-2); color: var(--ink); text-align: left; transition: transform .16s ease; }
+.hhr .hhr-rest-start svg { color: var(--brand-ink); }
+.hhr .hhr-rest-start span { display: grid; line-height: 1.2; }
+.hhr .hhr-rest-start small { font-size: 12px; font-weight: 500; color: var(--ink-2); }
+.hhr .hhr-rest-start b { font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.hhr .hhr-ex-panel > .hhr-rest-start { justify-content: center; }
+.hhr .hhr-ex-actions .hhr-next { flex: 1 1 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; align-content: center; min-height: 54px; padding: 0 14px 0 18px; border-radius: 18px; background: var(--soft-2); color: var(--ink); line-height: 1.25; transition: transform .16s ease, background-color .25s ease, color .25s ease; }
+.hhr .hhr-ex-actions .hhr-next.is-ready { background: var(--btn); color: var(--on-btn); }
+.hhr .hhr-ex-actions .hhr-next span { grid-column: 1; font-size: 12px; font-weight: 500; opacity: .75; }
+.hhr .hhr-ex-actions .hhr-next b { grid-column: 1; width: auto; font-size: 15px; }
+.hhr .hhr-ex-actions .hhr-next svg { grid-area: 1 / 2 / span 2; align-self: center; }
+.hhr .hhr-ex-actions .hhr-next b:first-child + svg { grid-row: 1; }
+.hhr .hhr-rest-start:active, .hhr .hhr-ex-actions .hhr-next:active { transform: scale(.97); }
+.hhr .hhr-rest { align-items: center; justify-content: flex-start; gap: 12px; padding: 10px 10px 13px 18px; border-radius: 18px; animation: hhr-rest-in .3s cubic-bezier(.32, .72, 0, 1); }
+.hhr .hhr-rest span { font-size: 14px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+.hhr .hhr-rest b { flex: 1 1 auto; font-size: 36px; line-height: 1.1; }
+.hhr .hhr-rest button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, .12); color: var(--ink); font-size: 14px; font-weight: 700; }
+@keyframes hhr-rest-in { from { opacity: 0; transform: translateY(12px); } }
+
+@media (max-width: 1023px) {
+  /* Cabecera: título grande y las series como tramos de avance. */
+  .hhr .hhr-ex.is-open:not(.is-flat) { display: flex; flex-direction: column; }
+  .hhr .hhr-ex.is-open .hhr-ex-head { flex: 0 0 auto; border-bottom: 0; }
+  .hhr .hhr-ex.is-open:not(.is-flat) .hhr-ex-head { min-height: 84px; padding: 12px 16px 18px; }
+  .hhr .hhr-ex.is-open:not(.is-flat) .hhr-ex-name { font-size: 21px; font-weight: 800; line-height: 1.2; letter-spacing: -.025em; }
+  .hhr .hhr-ex.is-open .hhr-ex-tags span { font-size: 13px; color: var(--ink-2); }
+  /* La pesa no dice nada y el modelo ya está en «Ver en 3D»: solo queda la foto del ejercicio. */
+  .hhr .hhr-ex.is-open:not(.is-flat) .hhr-ex-head .hhr-tile:has(> svg, > .hhr-pose) { display: none; }
+  .hhr .hhr-ex.is-open:not(.is-flat) .hhr-ex-head .hhr-setdots { position: absolute; left: 16px; right: 16px; bottom: 6px; display: flex; gap: 5px; margin: 0; }
+  .hhr .hhr-ex.is-open .hhr-setdots i { flex: 1 1 0; width: auto; height: 4px; transition: background-color .3s ease; }
+  .hhr .hhr-ex.is-open .hhr-ex-back { height: 44px; padding: 0 16px 0 10px; background: rgba(120, 120, 128, .3); font-size: 14px; }
+  .hhr .hhr-ex.is-open:not(.is-flat) .hhr-ex-panel { flex: 1 0 auto; display: flex; flex-direction: column; gap: 14px; padding: 10px 16px 0; }
+  .hhr .hhr-ex.is-open:not(.is-flat) .hhr-ex-foot { margin-top: auto; }
+  .hhr .hhr-ex.is-open .hhr-ex-foot { padding-top: 10px; border-top: 0; background: rgba(11, 11, 12, .94); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+  .hhr .hhr-ex.is-open.is-flat .hhr-ex-foot { background: var(--card); }
+  /* Dentro de un circuito la tarjeta ya es clara: los controles van un tono más arriba. */
+  .hhr .hhr-ex.is-open.is-flat :is(.hhr-kg, .hhr-video, .hhr-mynote-add, .hhr-exfb-add, .hhr-exfb textarea, .hhr-coachnote) { background: var(--soft); }
+  .hhr .hhr-ex.is-open.is-flat .hhr-exfb .hhr-scale button:not([aria-pressed='true']) { background: var(--soft-2); }
+}
+@media (max-width: 380px) {
+  .hhr .hhr-sets-head, .hhr .hhr-setrow { grid-template-columns: 16px minmax(0, 1fr) 46px 58px 36px; gap: 5px; }
+  .hhr .hhr-settarget { font-size: 13px; }
+}
+@media (min-width: 1024px) {
+  .hhr .hhr-ex-panel :is(.hhr-video, .hhr-mynote-add, .hhr-exfb-add, .hhr-exfb textarea, .hhr-coachnote) { background: var(--soft); }
+  .hhr .hhr-exfb .hhr-scale button:not([aria-pressed='true']) { background: var(--soft-2); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hhr .hhr-rest { animation: none; }
+}
+
+/* Miniatura con el modelo 3D del ejercicio (cuando no hay foto). */
+.hhr .hhr-ex-head .hhr-tile:has(> .hhr-pose) { background: radial-gradient(circle at 50% 45%, #45454D, #202024 78%); }
+.hhr-pose { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; border-radius: inherit; }
+
+/* «Hice lo indicado»: anota de un toque lo que pidió el entrenador en las series tildadas. */
+.hhr .hhr-kg-fill { display: flex; align-items: center; gap: 12px; margin: 4px 0 2px; min-height: 56px; padding: 8px 14px; border: 0; border-radius: 14px; background: var(--soft-2); color: var(--ink); text-align: left; transition: transform .16s ease; }
+.hhr .hhr-kg-fill:active { transform: scale(.98); }
+.hhr .hhr-kg-fill svg { flex: 0 0 auto; color: var(--complete); }
+.hhr .hhr-kg-fill span { display: grid; gap: 1px; min-width: 0; }
+.hhr .hhr-kg-fill b { font-size: 14.5px; font-weight: 700; }
+.hhr .hhr-kg-fill small { font-size: 12px; color: var(--ink-2); }
+
+.hhr-cta-miss i { font-style: normal; }
+
+/* El descanso sigue a la vista en la lista, entre un ejercicio y otro. */
+.hhr .hhr-rest.is-floating { position: fixed; z-index: 41; right: 24px; bottom: 24px; width: 340px; background: var(--soft-2); box-shadow: 0 12px 32px rgba(0, 0, 0, .5); }
+@media (min-width: 1024px) {
+  /* Lugar para que no tape lo último de la página. */
+  .hhr:has(.hhr-rest.is-floating) .hhr-inner { padding-bottom: 120px; }
+}
+@media (max-width: 1023px) {
+  .hhr .hhr-rest.is-floating { left: 14px; right: 14px; bottom: calc(68px + env(safe-area-inset-bottom)); width: auto; }
+  .hhr:has(.hhr-rest.is-floating) .hhr-close-actions { position: static; padding-bottom: 84px; }
+
+  /* Cierre del día con series por hacer: una sola línea, sin tapar la lista. */
+  .hhr .hhr-close-actions.is-early { display: flex; flex-direction: row-reverse; gap: 8px; padding: 14px 0 8px; }
+  .hhr .hhr-close-actions.is-early .hhr-cta { width: auto; height: 44px; padding: 0 14px; gap: 6px; background: var(--soft-2); font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .hhr .hhr-close-actions.is-early .hhr-cta-ok { flex: 1 1 auto; color: var(--ink); }
+  .hhr .hhr-close-actions.is-early .hhr-cta-miss { flex: 0 0 auto; }
+  .hhr .hhr-close-actions.is-early svg { display: none; }
+  .hhr .hhr-close-actions.is-early .hhr-cta-miss i { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (max-width: 380px) {
+  .hhr .hhr-close-actions.is-early .hhr-cta { padding: 0 10px; font-size: 12px; }
+  .hhr .hhr-close-actions.is-early .hhr-cta-ok { flex: 1 1 0; min-width: 0; line-height: 1.2; white-space: normal; }
+}
+
+/*
+ * Paleta neutra (2026-12-28). Naranja y verde solo en detalles: íconos, tildes, barras finas y bordes.
+ * Nada se rellena entero con esos colores; los botones principales son claros y los demás, grises.
+ * Quedan como estaban el logo y las escalas del chequeo (rojo → verde), que pidió el entrenador.
+ */
+.hhr .hhr-hero-heading { color: var(--ink-2); }
+.hhr .hhr-hero-heading span { color: var(--ink); }
+.hhr .hhr-tab:has(input:checked) { color: var(--ink); }
+.hhr .hhr-tab:has(input:checked) svg { color: var(--brand); }
+
+/* Botones */
+.hhr .hhr-cta-ok, .hhr .hhr-cta-must, .hhr .hhr-cta-notice, .hhr .hhr-notice.is-routine_done .hhr-cta-notice, .hhr .hhr-mynote-save { background: var(--btn); color: var(--on-btn); }
+.hhr .hhr-cta-ok:hover, .hhr .hhr-cta-must:hover, .hhr .hhr-cta-notice:hover { background: #DCDCE0; }
+.hhr .hhr-cta-miss { color: var(--ink-2); }
+.hhr .hhr-cta-miss svg { color: var(--err); }
+
+/* Lo completado: tilde verde sobre neutro */
+.hhr .hhr-count.is-done, .hhr .hhr-fb-art.is-done, .hhr .hhr-close.is-done .hhr-log-icon { background: var(--soft-2); color: var(--complete); }
+.hhr .hhr-weekdone { background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+
+/* Avisos y notas: el color va en el ícono y en un borde fino */
+.hhr .hhr-must, .hhr .hhr-notice, .hhr .hhr-lockhint { border: 1px solid rgba(240, 138, 91, .4); background: var(--card); }
+.hhr .hhr-notice.is-routine_done { border-color: rgba(159, 211, 168, .4); background: var(--card); }
+.hhr .hhr-notice.is-routine_done .hhr-notice-title { color: var(--ink); }
+.hhr .hhr-must-title svg, .hhr .hhr-notice-title svg, .hhr .hhr-lockhint > svg, .hhr .hhr-mynote-title svg, .hhr .hhr-guide summary > svg:first-child, .hhr .hhr-rest-start svg, .hhr .hhr-ex-coachnote svg { color: var(--brand); }
+.hhr .hhr-ex-hint { color: var(--ink-2); font-size: 11.5px; font-weight: 600; letter-spacing: -.1px; }
+.hhr .hhr-ex-hint::before { content: ''; display: inline-block; width: 5px; height: 5px; margin-right: 5px; border-radius: 50%; background: var(--brand); vertical-align: 2px; }
+.hhr .hhr-pay.is-late { background: var(--card); box-shadow: inset 0 0 0 1px var(--brand); }
+.hhr .hhr-pay.is-late .hhr-log-icon { background: var(--soft-2); color: var(--brand); }
+.hhr .hhr-water { background: var(--soft-2); color: var(--ink); }
+.hhr .hhr-water svg { color: #9CC7DA; }
+
+/* Circuito: se distingue por el borde y los enganches de color, sin teñir el fondo */
+.hhr .hhr-circuit { background: #121214; box-shadow: inset 0 0 0 1px rgba(240, 138, 91, .45); }
+.hhr .hhr-circuit-label { color: var(--ink-2); }
+.hhr .hhr-circuit-tag { background: var(--soft-2); color: var(--ink); }
+.hhr .hhr-circuit-tag svg { color: var(--brand); }
+.hhr .hhr-circuit-plus { background: var(--soft-2); color: var(--brand); }
+
+/* Descanso */
+.hhr .hhr-rest { background: var(--soft-2); color: var(--ink-2); }
+
+/* Tu camino */
+.hhr .hhr-levels-goal { background: var(--soft-2); color: var(--ink); }
+.hhr .hhr-levels-goal svg { color: var(--brand); }
+.hhr .hhr-levels li.is-current .hhr-level-body { border: 1px solid rgba(240, 138, 91, .4); background: var(--soft); }
+.hhr .hhr-levels li.is-current .hhr-level-dot { background: var(--soft-2); border-color: var(--brand); color: var(--brand); }
+
+/*
+ * Ejercicio (2026-12-28): circulito de avance en la lista y, al abrirlo, las series en una hoja redondeada
+ * que sube sobre la imagen. En un circuito no hay imagen grande.
+ */
+.hhr-setsring { position: relative; flex: 0 0 auto; width: 44px; height: 44px; display: grid; place-items: center; color: var(--ink); }
+.hhr .hhr-setsring svg { flex: none; }
+.hhr-setsring svg:first-child { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--soft-2); stroke-width: 3; }
+.hhr-setsring .is-on { stroke: var(--complete); stroke-linecap: round; transition: stroke-dashoffset .35s ease; }
+.hhr-setsring b { position: relative; font-size: 12px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.hhr-setsring.is-done { color: var(--complete); }
+
+.hhr-exhero { position: relative; display: grid; place-items: center; overflow: hidden; height: 280px; padding: 12px 0 36px; background: radial-gradient(circle at 50% 42%, #4A4A52, #202024 72%); }
+.hhr-exhero > img, .hhr-exhero-art { position: relative; height: 100%; min-height: 0; max-width: 100%; object-fit: contain; }
+.hhr-exhero > .hhr-exhero-back { position: absolute; inset: -24px; width: calc(100% + 48px); height: calc(100% + 48px); max-width: none; object-fit: cover; filter: blur(24px) brightness(.55); }
+.hhr-exhero-art { aspect-ratio: 1; background-size: 300% 300%; background-repeat: no-repeat; }
+.hhr-exhero.is-light { background: #FFF; filter: brightness(.93); }
+
+@media (min-width: 1024px) {
+  .hhr .hhr-ex.has-hero .hhr-ex-panel { position: relative; margin-top: -24px; padding-top: 24px; border-radius: 24px 24px 0 0; background: var(--card); }
+}
+@media (max-width: 1023px) {
+  /* Toda la tarjeta se toca para abrirla: con el circulito alcanza. */
+  .hhr .hhr-ex:not(.is-open) .hhr-chev, .hhr .hhr-ex.is-open .hhr-setsring { display: none; }
+  .hhr .hhr-ex.has-hero .hhr-exhero { order: -1; position: sticky; top: 0; z-index: 0; flex: 0 0 auto; height: clamp(120px, calc(40vh - 96px), 250px); }
+  /* Corre la figura a la izquierda para que «Ver en 3D» no la tape. */
+  .hhr .hhr-exhero:has(> .is-overlay) > img:not(.hhr-exhero-back) { margin-right: 72px; }
+  .hhr .hhr-ex.has-hero .hhr-ex-head { margin-top: -28px; padding-top: 16px; border-radius: 26px 26px 0 0; background: var(--canvas); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .hhr .hhr-ex.has-hero .hhr-ex-head .hhr-tile { display: none; }
+  .hhr .hhr-ex.has-hero .hhr-ex-panel { position: relative; z-index: 1; background: var(--canvas); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hhr-setsring .is-on { transition: none; }
+}

@@ -20,6 +20,7 @@ import {
   type DailyCheckinDraft,
   type ScaleKey,
 } from '@/lib/routine/dailyCheckin'
+import { HhrButton } from './HhrButton'
 import { saveSharedCyclePill, saveSharedCycleStart } from '@/lib/routine/studentAppExtras'
 import {
   BORG_LABELS,
@@ -94,6 +95,8 @@ export function ExerciseFeedbackBox({
   onSaved: (exerciseId: string, fb: ExerciseFeedback) => void
 }) {
   const [note, setNote] = useState(value?.note ?? '')
+  // El cuadro aparece cuando lo pide o si ya había escrito algo.
+  const [writing, setWriting] = useState(false)
   const [effort, setEffort] = useState<number | null>(value?.effort ?? null)
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   const [error, setError] = useState('')
@@ -114,27 +117,8 @@ export function ExerciseFeedbackBox({
 
   return (
     <div className="hhr-exfb">
-      <span className="hhr-exfb-title">
-        <MessageSquareText size={14} strokeWidth={2} aria-hidden /> Para {proLabel}
-      </span>
-      <label className="hhr-field">
-        <span>¿Alguna duda, molestia o aclaración de este ejercicio?</span>
-        <textarea
-          rows={2}
-          maxLength={600}
-          value={note}
-          placeholder="Por ejemplo: me molestó el hombro en la última serie"
-          onChange={(e) => {
-            setNote(e.target.value)
-            setState('idle')
-          }}
-          onBlur={() => {
-            if (dirty) void save()
-          }}
-        />
-      </label>
       <div className="hhr-field">
-        <span>¿Qué tan exigente te resultó?</span>
+        <span className="hhr-exfb-title">¿Qué tan exigente te resultó?</span>
         <BorgScale
           value={effort}
           onChange={(v) => {
@@ -143,6 +127,29 @@ export function ExerciseFeedbackBox({
           }}
         />
       </div>
+      {writing || note || value?.note ? (
+        <label className="hhr-field">
+          <span className="hhr-exfb-title">Comentario para {proLabel}</span>
+          <textarea
+            rows={2}
+            maxLength={600}
+            value={note}
+            autoFocus={writing}
+            placeholder="Por ejemplo: me molestó el hombro en la última serie"
+            onChange={(e) => {
+              setNote(e.target.value)
+              setState('idle')
+            }}
+            onBlur={() => {
+              if (dirty) void save()
+            }}
+          />
+        </label>
+      ) : (
+        <HhrButton className="hhr-exfb-add" onClick={() => setWriting(true)}>
+          <MessageSquareText size={16} strokeWidth={2} aria-hidden /> Contar una duda o molestia
+        </HhrButton>
+      )}
       <p className={state === 'error' ? 'hhr-save is-error' : 'hhr-save'} role="status">
         {state === 'saving' ? 'Guardando…' : state === 'saved' ? `Guardado. ${proLabel.charAt(0).toUpperCase() + proLabel.slice(1)} lo va a ver.` : state === 'error' ? error : ''}
       </p>
@@ -520,12 +527,15 @@ export function DayCloseCard({
   }
 
   return (
-    <section className="hhr-close-actions" aria-label="Cerrar el día">
+    // Con series por hacer ocupa poco lugar; al completarlas se destaca.
+    <section className={allSetsDone ? 'hhr-close-actions' : 'hhr-close-actions is-early'} aria-label="Cerrar el día">
       <button type="button" className="hhr-cta hhr-cta-ok" onClick={() => setMode('done')}>
         <Check size={16} strokeWidth={2.6} aria-hidden /> Terminé este entrenamiento
       </button>
       <button type="button" className="hhr-cta hhr-cta-miss" onClick={() => setMode('missed')}>
-        <X size={16} strokeWidth={2.6} aria-hidden /> No pude entrenar este día
+        <X size={16} strokeWidth={2.6} aria-hidden /> <span>
+          No pude entrenar<i> este día</i>
+        </span>
       </button>
     </section>
   )

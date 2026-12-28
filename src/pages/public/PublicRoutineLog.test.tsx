@@ -249,6 +249,35 @@ describe('registro del alumno en la rutina por link', () => {
     expect(saveSharedExerciseFeedback).toHaveBeenCalledWith('test-token', 'ex', { note: 'Me molestó la rodilla', effort: 8 })
   })
 
+  it('el cuadro para el entrenador aparece recién cuando lo pide', async () => {
+    await open({ exercises: {}, days: checkedDay })
+    await click(host.querySelector('.hhr-ex-head'))
+    expect(host.querySelector('.hhr-exfb textarea')).toBeNull()
+    await click(button('Contar una duda o molestia'))
+    const box = host.querySelector('.hhr-exfb textarea') as HTMLTextAreaElement
+    await type(box, ' Me tiró la espalda ')
+    await act(async () => box.dispatchEvent(new FocusEvent('focusout', { bubbles: true })))
+    expect(saveSharedExerciseFeedback).toHaveBeenCalledWith('test-token', 'ex', { note: 'Me tiró la espalda', effort: null })
+    expect(host.querySelector('.hhr-exfb textarea')).not.toBeNull()
+  })
+
+  it('el descanso se puede contar sin tildar una serie y saltear', async () => {
+    const day = routine.routine!.blocks[0]!.days[0]!
+    vi.mocked(fetchSharedRoutine).mockResolvedValue({
+      ...routine,
+      routine: { ...routine.routine!, blocks: [{ ...routine.routine!.blocks[0]!, days: [{ ...day, exercises: [{ ...day.exercises[0]!, rest_seconds: 90 }] }] }] },
+    })
+    await open({ exercises: {}, days: checkedDay })
+    await click(host.querySelector('.hhr-ex-head'))
+    await click(host.querySelector('.hhr-rest-start'))
+    expect(host.querySelector('.hhr-rest b')?.textContent).toBe('1:30')
+    expect(host.querySelector('.hhr-rest-start')).toBeNull()
+    expect(saveSharedSet).not.toHaveBeenCalled()
+    await click(button('Saltar'))
+    expect(host.querySelector('.hhr-rest')).toBeNull()
+    expect(host.querySelector('.hhr-rest-start')?.textContent).toContain('1:30')
+  })
+
   it('al tildar una serie arranca el descanso, y «Siguiente» abre el próximo ejercicio', async () => {
     const day = routine.routine!.blocks[0]!.days[0]!
     const base = day.exercises[0]!
@@ -266,11 +295,74 @@ describe('registro del alumno en la rutina por link', () => {
     await click(host.querySelector('.hhr-setcheck'))
     expect(saveSharedSet).toHaveBeenCalledWith('test-token', 'ex', 1, null, true, null)
     expect(host.querySelector('.hhr-rest b')?.textContent).toBe('1:00')
+    expect(host.querySelector('.hhr-next.is-ready')).toBeNull()
+    await click(host.querySelectorAll('.hhr-setcheck')[1])
+    expect(host.querySelector('.hhr-next.is-ready')).not.toBeNull()
     await click(button('Siguiente'))
     const open2 = host.querySelector('.hhr-ex.is-open .hhr-ex-name')
     expect(open2?.textContent).toBe('Remo')
+    // El descanso sigue corriendo en el ejercicio nuevo y también en la lista.
+    expect(host.querySelectorAll('.hhr-rest')).toHaveLength(1)
+    expect(host.querySelector('.hhr-ex.is-open .hhr-rest')).not.toBeNull()
     expect(host.querySelectorAll('.hhr-ex.is-open')).toHaveLength(1)
     expect(button('Volver a la lista')).toBeTruthy()
+    await click(button('Volver a la lista'))
+    expect(host.querySelector('.hhr-ex.is-open')).toBeNull()
+    expect(host.querySelector('.hhr-rest.is-floating b')?.textContent).toBe('1:00')
+    await click(button('Saltar'))
+    expect(host.querySelector('.hhr-rest')).toBeNull()
+  })
+
+  describe('«Hice lo indicado»', () => {
+    const planned = (reps_min: number, reps_max: number, logs: { set: number; weight_kg: number | null; reps: number | null; completed: boolean }[] = []): SharedRoutine => {
+      const day = routine.routine!.blocks[0]!.days[0]!
+      return {
+        ...routine,
+        routine: { ...routine.routine!, blocks: [{ ...routine.routine!.blocks[0]!, days: [{ ...day, exercises: [{ ...day.exercises[0]!, weight_kg: 60, reps_min, reps_max, logs }] }] }] },
+      }
+    }
+    const values = () => [...host.querySelectorAll<HTMLInputElement>('.hhr-kgfield input')].map((i) => i.value)
+
+    it('anota lo indicado solo en las series tildadas y solo cuando lo toca', async () => {
+      vi.mocked(fetchSharedRoutine).mockResolvedValue(planned(8, 8))
+      vi.mocked(saveSharedSet).mockResolvedValue(undefined)
+      await open({ exercises: {}, days: checkedDay })
+      await click(host.querySelector('.hhr-ex-head'))
+      expect(button('Hice lo indicado')).toBeUndefined()
+      await click(host.querySelector('.hhr-setcheck'))
+      expect(saveSharedSet).toHaveBeenLastCalledWith('test-token', 'ex', 1, null, true, null)
+      await click(button('Hice lo indicado'))
+      expect(saveSharedSet).toHaveBeenCalledTimes(2)
+      expect(saveSharedSet).toHaveBeenLastCalledWith('test-token', 'ex', 1, 60, true, 8)
+      expect(values()).toEqual(['8', '60', '', ''])
+      expect(button('Hice lo indicado')).toBeUndefined()
+    })
+
+    it('con un rango de reps anota solo los kilos, y no pisa lo que ya escribió', async () => {
+      vi.mocked(fetchSharedRoutine).mockResolvedValue(
+        planned(8, 10, [{ set: 1, weight_kg: 55, reps: null, completed: true }, { set: 2, weight_kg: null, reps: 9, completed: true }]),
+      )
+      vi.mocked(saveSharedSet).mockResolvedValue(undefined)
+      await open({ exercises: {}, days: checkedDay })
+      await click(host.querySelector('.hhr-ex-head'))
+      expect(button('Hice lo indicado')?.textContent).toContain('Anotar los kilos en la serie tildada')
+      await click(button('Hice lo indicado'))
+      expect(saveSharedSet).toHaveBeenCalledTimes(1)
+      expect(saveSharedSet).toHaveBeenLastCalledWith('test-token', 'ex', 2, 60, true, 9)
+      expect(values()).toEqual(['', '55', '9', '60'])
+    })
+  })
+
+  it('el cierre del día ocupa poco hasta completar las series', async () => {
+    vi.mocked(saveSharedSet).mockResolvedValue(undefined)
+    await open({ exercises: {}, days: checkedDay })
+    expect(host.querySelector('.hhr-close-actions.is-early')).not.toBeNull()
+    await click(host.querySelector('.hhr-ex-head'))
+    await click(host.querySelectorAll('.hhr-setcheck')[0])
+    expect(host.textContent).toContain('Te falta 1 serie esta semana')
+    await click(host.querySelectorAll('.hhr-setcheck')[1])
+    expect(host.querySelector('.hhr-close-actions')).not.toBeNull()
+    expect(host.querySelector('.hhr-close-actions.is-early')).toBeNull()
   })
 
   describe('peso total o por lado (feedback nov19, tanda 3)', () => {

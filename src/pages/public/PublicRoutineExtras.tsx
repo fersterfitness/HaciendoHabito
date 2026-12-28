@@ -321,7 +321,7 @@ export function MonthReviewCard({ token, dayId, proLabel, done, onDone }: { toke
 const CYCLE_PARTS = [
   { label: 'Menstruación', from: 1, to: 5, color: '#FF5D6C' },
   { label: 'Fase folicular', from: 6, to: 13, color: '#4FC3D9' },
-  { label: 'Ovulación', from: 14, to: 16, color: '#C3FF4D' },
+  { label: 'Ovulación', from: 14, to: 16, color: '#9FD3A8' },
   { label: 'Fase lútea', from: 17, to: 28, color: '#B794F6' },
 ] as const
 

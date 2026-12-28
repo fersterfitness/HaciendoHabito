@@ -1,8 +1,8 @@
-import { type ButtonHTMLAttributes, Fragment, type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { Fragment, type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { format } from 'date-fns'
 import { es } from 'date-fns/locale'
-import { CalendarHeart, Check, ChevronDown, ChevronLeft, Lock, Dumbbell, Droplet, Flame, LifeBuoy, Link2, MessageCircle, NotebookPen, Pin, Play, Timer, TrendingUp } from 'lucide-react'
+import { CalendarHeart, Check, CheckCheck, ChevronDown, ChevronLeft, Lock, Dumbbell, Droplet, Flame, LifeBuoy, Link2, MessageCircle, NotebookPen, Pin, Play, Timer, TrendingUp } from 'lucide-react'
 import {
   currentBlockIndex,
   exerciseDetails,
@@ -39,6 +39,14 @@ import { fetchSharedStudentExtras, type StudentExtras } from '@/lib/routine/stud
 import { CycleCard, MonthReviewCard, PaymentBanner, ProgressCard } from './PublicRoutineExtras'
 import { RoutineHistoryCard } from './PublicRoutineHistory'
 import { LevelMapCard } from './PublicLevelMap'
+import { HhrButton } from './HhrButton'
+import { RestTimer } from './RestTimer'
+import { buzz, useRest, type Rest } from '@/lib/routine/useRest'
+import { ExerciseHero } from './ExerciseHero'
+import { SetsRing } from './SetsRing'
+import { Exercise3DEntry } from '@/components/exercise3d/Exercise3DEntry'
+import { Exercise3DPosters } from '@/components/exercise3d/Exercise3DPosters'
+import { exercise3DPoster, findExercise3D } from '@/lib/exercise3d/catalog'
 import { movementArtwork, routineAthlete, type Athlete } from '@/lib/routine/exerciseArtwork'
 import { clockLabel, previousLabel, previousSetsByExercise } from '@/lib/routine/previousSets'
 import { progressWeekIndex, startDayIndex } from '@/lib/routine/routineProgress'
@@ -202,6 +210,7 @@ export function PublicRoutinePage() {
   const [lockTapped, setLockTapped] = useState<number | null>(null)
   const [logged, setLogged] = useState<LoggedMap>({})
   const [openMap, setOpenMap] = useState<Record<string, boolean>>({})
+  const { rest, start: startRest, stop: stopRest } = useRest()
   const trainRef = useRef<HTMLElement | null>(null)
   // Notas, esfuerzo, chequeo y cierre de cada día. `null`: todavía no está activado en la base.
   const [extras, setExtras] = useState<TrainingExtras | null>(null)
@@ -624,6 +633,9 @@ export function PublicRoutinePage() {
         previous={previous[ex.id]}
         next={nextOf(gi)}
         foot={lastInGroup}
+        resting={rest}
+        onRest={startRest}
+        onRestStop={stopRest}
       />
     )
   }
@@ -642,7 +654,9 @@ export function PublicRoutinePage() {
         ? 'Semana completa'
         : weekProgress.done === 0
           ? 'Marcá tus series a medida que entrenás'
-          : `Te faltan ${weekProgress.total - weekProgress.done} series esta semana`
+          : weekProgress.total - weekProgress.done === 1
+            ? 'Te falta 1 serie esta semana'
+            : `Te faltan ${weekProgress.total - weekProgress.done} series esta semana`
 
   return (
     <Shell>
@@ -1052,7 +1066,10 @@ export function PublicRoutinePage() {
                       log={dayLog}
                       today={today}
                       allSetsDone={selectedProgress.total > 0 && selectedProgress.done >= selectedProgress.total}
-                      onSaved={onDayLog}
+                      onSaved={(dayId, patch) => {
+                        if (patch.status) stopRest()
+                        onDayLog(dayId, patch)
+                      }}
                     />
                     </fieldset>
                   ) : null}
@@ -1070,6 +1087,8 @@ export function PublicRoutinePage() {
         </main>
       </div>
 
+      {rest && (blocked || !groups.some((_, gi) => groupOpen(gi))) ? <RestTimer rest={rest} onSkip={stopRest} floating /> : null}
+      <Exercise3DPosters names={days.flatMap((d) => d.exercises.map((e) => e.name))} athlete={athlete} />
       <nav className="hhr-tabs" aria-label="Secciones">
         {appTabs.map((t) => (
           <label key={t.id} className="hhr-tab">
@@ -1175,6 +1194,9 @@ function ExerciseCard({
   previous,
   next,
   foot,
+  resting,
+  onRest,
+  onRestStop,
   weightModeOn,
   readOnly,
   coachNote,
@@ -1197,6 +1219,10 @@ function ExerciseCard({
   weightModeOn: boolean
   /** En un circuito, «Siguiente» va solo al pie del último ejercicio. */
   foot: boolean
+  /** Descanso en curso, de este ejercicio o del anterior. */
+  resting: Rest | null
+  onRest: (exerciseId: string, seconds: number) => void
+  onRestStop: () => void
   /** Lo que anotó la vez anterior en este ejercicio, por serie. */
   previous?: Record<number, LoggedSet>
   /** Ejercicio que sigue en el día; `null` en el último. */
@@ -1226,13 +1252,16 @@ function ExerciseCard({
   const panelId = `hhr-ex-${ex.id}`
   const name = niceCase(ex.name) || 'Ejercicio'
   const artwork = movementArtwork(ex.name, athlete)
+  const model3d = findExercise3D(ex.name)
+  // En un circuito los ejercicios se abren juntos: sin imagen grande, para no alejar las series entre sí.
+  const hasHero = !flat && !!(ex.image_url || model3d || artwork)
   const tags = [main, chips[0]].filter(Boolean) as string[]
   // Descanso: arranca al tildar una serie, con el tiempo que puso el entrenador.
-  const [restUntil, setRestUntil] = useState<number | null>(null)
   const rest = exerciseRestSeconds(ex)
-  const endRest = useCallback(() => setRestUntil(null), [])
   const restChip = chips.slice(1).find((c) => c.startsWith('Descanso '))
-  const otherChips = chips.slice(1).filter((c) => c !== restChip)
+  // Con botón para contar, el tiempo ya se lee ahí.
+  const canRest = rest > 0 && !readOnly
+  const otherChips = chips.slice(1).filter((c) => c !== restChip || !canRest)
   // Feedback 12/12 (13): cada 3 ejercicios terminados, recordatorio de tomar agua.
   const [water, setWater] = useState(false)
   useEffect(() => {
@@ -1240,20 +1269,31 @@ function ExerciseCard({
     const t = setTimeout(() => setWater(false), 12000)
     return () => clearTimeout(t)
   }, [water])
+  // Escrita, va arriba de las series (es un recordatorio); vacía, el botón para agregarla queda abajo.
+  const selfNoteBox = selfNote != null ? <SelfNoteBox token={token} noteKey={exerciseNoteKey(ex.name)} value={selfNote} onSaved={onSelfNoteSaved} /> : null
+  // En un circuito va al pie del último y también en el ejercicio donde arrancó.
+  const restTimer = resting && (foot || resting.exerciseId === ex.id) ? <RestTimer rest={resting} onSkip={onRestStop} /> : null
+  const restStart =
+    canRest && !resting ? (
+      <HhrButton className="hhr-rest-start" aria-label={`Contar el descanso de ${clockLabel(rest)}`} onClick={() => onRest(ex.id, rest)}>
+        <Timer size={18} strokeWidth={2.2} aria-hidden />
+        <span>
+          <small>Descanso</small>
+          <b>{clockLabel(rest)}</b>
+        </span>
+      </HhrButton>
+    ) : null
   return (
-    <article id={`hhr-card-${ex.id}`} className={`hhr-ex${flat ? ' is-flat' : ' hhr-card'}${complete ? ' is-done' : ''}${open ? ' is-open' : ''}`}>
+    <article id={`hhr-card-${ex.id}`} className={`hhr-ex${flat ? ' is-flat' : ' hhr-card'}${complete ? ' is-done' : ''}${open ? ' is-open' : ''}${open && hasHero ? ' has-hero' : ''}`}>
       <button type="button" className="hhr-ex-head" aria-expanded={open} aria-controls={panelId} onClick={onToggle}>
         <span className={`hhr-tile hhr-tile-${exerciseArt(ex.name)}`} aria-hidden>
           {ex.image_url ? (
             <img className="hhr-photo" src={ex.image_url} alt="" loading="lazy" />
           ) : (
-            artwork ? <span className="hhr-movement" style={{ backgroundImage: `url("${artwork.url}")`, backgroundPosition: artwork.position }} /> : <Dumbbell size={30} strokeWidth={1.4} />
+            artwork ? <span className="hhr-movement" style={{ backgroundImage: `url("${artwork.url}")`, backgroundPosition: artwork.position }} />
+              : model3d ? <img className="hhr-pose" src={exercise3DPoster(model3d, athlete ?? 'male')} alt="" decoding="async" />
+              : <Dumbbell size={30} strokeWidth={1.4} />
           )}
-          {complete ? (
-            <span className="hhr-tile-check">
-              <Check size={13} strokeWidth={3} />
-            </span>
-          ) : null}
         </span>
         <span className="hhr-ex-info">
           <span className="hhr-ex-name">{name}</span>
@@ -1264,7 +1304,7 @@ function ExerciseCard({
               ))}
             </span>
           ) : null}
-          {!open && notes ? <span className="hhr-ex-hint">Tiene notas · tocá para ver los detalles</span> : null}
+          {!open && notes ? <span className="hhr-ex-hint">Tiene notas · tocá para verlas</span> : null}
           {selfNote ? (
             <span className="hhr-ex-mynote">
               <Pin size={11} strokeWidth={2.4} aria-hidden /> {selfNote}
@@ -1275,18 +1315,13 @@ function ExerciseCard({
               <MessageCircle size={11} strokeWidth={2.4} aria-hidden /> {coachEditor ? `Tu nota: ${coachEditor.value}` : `Nota de ${proLabel}`}
             </span>
           ) : null}
-          <span className="hhr-progress">
-            <span className="hhr-progress-track" aria-hidden>
-              <span className="hhr-progress-fill" style={{ width: `${(done / sets) * 100}%` }} />
-            </span>
-            <span className="hhr-progress-label">{complete ? 'Listo' : `${done}/${sets} series`}</span>
-          </span>
           <span className="hhr-setdots" aria-hidden>
             {Array.from({ length: sets }, (_, i) => (
               <i key={i} className={logged[i + 1]?.completed ? 'is-on' : undefined} />
             ))}
           </span>
         </span>
+        <SetsRing done={done} total={sets} />
         <ChevronDown className="hhr-chev" size={20} strokeWidth={1.8} aria-hidden />
         {open ? (
           <span className="hhr-ex-back" aria-hidden>
@@ -1295,23 +1330,14 @@ function ExerciseCard({
         ) : null}
       </button>
 
+      {open && hasHero ? (
+        <ExerciseHero photo={ex.image_url} model={model3d} artwork={artwork} athlete={athlete}>
+          {model3d ? <Exercise3DEntry exercise={model3d} name={name} athlete={athlete} overlay /> : null}
+        </ExerciseHero>
+      ) : null}
       {open ? (
         <div className="hhr-ex-panel" id={panelId}>
-          <span className="hhr-register-title">Ejercicio {String(n).padStart(2, '0')} · Registro de series</span>
-          {restChip || rest ? (
-            <div className="hhr-restbar">
-              <span>
-                <small>Descanso</small>
-                <b>{restChip ? restChip.slice('Descanso '.length) : clockLabel(rest)}</b>
-              </span>
-              {rest && !readOnly ? (
-                <HhrButton onClick={() => setRestUntil(restUntil ? null : Date.now() + rest * 1000)}>
-                  <Timer size={16} strokeWidth={2.2} aria-hidden /> {restUntil ? 'Cortar' : `Contar ${clockLabel(rest)}`}
-                </HhrButton>
-              ) : null}
-            </div>
-          ) : null}
-          {otherChips.length || notes || ex.video_url ? (
+          {otherChips.length || notes || ex.video_url || (model3d && !hasHero) ? (
             <div className="hhr-ex-extra">
               {otherChips.length ? (
                 <ul className="hhr-chips">
@@ -1326,13 +1352,14 @@ function ExerciseCard({
                   <Play size={13} strokeWidth={2.4} fill="currentColor" aria-hidden /> Ver video
                 </a>
               ) : null}
+              {model3d && !hasHero ? <Exercise3DEntry exercise={model3d} name={name} athlete={athlete} /> : null}
             </div>
           ) : null}
           {coachNote ? <CoachNoteCard note={coachNote} proLabel={proLabel} onHide={onHideCoachNote} /> : null}
           <CoachNoteItems items={coachNoteItems} proLabel={proLabel} coachView={readOnly} onSeen={onCoachNoteSeen} />
           {coachEditor ? <CoachNoteEditor key={ex.id} {...coachEditor} /> : null}
           <fieldset className="hhr-ro" disabled={readOnly}>
-          {selfNote != null ? <SelfNoteBox token={token} noteKey={exerciseNoteKey(ex.name)} value={selfNote} onSaved={onSelfNoteSaved} /> : null}
+          {selfNote ? selfNoteBox : null}
           <KgInputs
             ex={ex}
             sets={sets}
@@ -1341,12 +1368,14 @@ function ExerciseCard({
             onSaved={onSaved}
             previous={previous}
             weightModeOn={weightModeOn}
+            readOnly={readOnly}
             onCompleted={() => {
               buzz(30)
-              if (rest) setRestUntil(Date.now() + rest * 1000)
+              onRest(ex.id, rest)
               if (done + 1 >= sets && n % 3 === 0) setWater(true)
             }}
           />
+          {selfNote === '' ? selfNoteBox : null}
           {feedback ? <ExerciseFeedbackBox token={token} exerciseId={ex.id} value={feedback} proLabel={proLabel} onSaved={onFeedbackSaved} /> : null}
           </fieldset>
           {water ? (
@@ -1355,23 +1384,26 @@ function ExerciseCard({
             </div>
           ) : null}
           {foot ? (
-          <div className="hhr-ex-foot">
-            {restUntil ? <RestTimer until={restUntil} total={rest} onDone={endRest} /> : null}
-            <HhrButton className="hhr-next" onClick={next ? next.go : onToggle}>
-              {next ? (
-                <>
-                  <span>Siguiente</span>
-                  <b>{next.label}</b>
-                </>
-              ) : (
-                <b>Volver a la lista</b>
-              )}
-              <ChevronDown size={18} strokeWidth={2} aria-hidden />
-            </HhrButton>
-          </div>
-          ) : restUntil ? (
-            <RestTimer until={restUntil} total={rest} onDone={endRest} />
-          ) : null}
+            <div className="hhr-ex-foot">
+              {restTimer}
+              <div className="hhr-ex-actions">
+                {restStart}
+                <HhrButton className={complete ? 'hhr-next is-ready' : 'hhr-next'} onClick={next ? next.go : onToggle}>
+                  {next ? (
+                    <>
+                      <span>Siguiente</span>
+                      <b>{next.label}</b>
+                    </>
+                  ) : (
+                    <b>Volver a la lista</b>
+                  )}
+                  <ChevronDown size={18} strokeWidth={2.4} aria-hidden />
+                </HhrButton>
+              </div>
+            </div>
+          ) : (
+            restTimer ?? restStart
+          )}
         </div>
       ) : null}
     </article>
@@ -1524,8 +1556,9 @@ function setTarget(ex: SharedRoutineExercise, plan: PlanRow[], i: number): strin
 }
 
 /** Reps y peso opcionales y check independiente. Solo se confirma el progreso al guardar en el servidor. */
-function KgInputs({ ex, sets, token, logged, onSaved, previous, onCompleted, weightModeOn }: {
+function KgInputs({ ex, sets, token, logged, onSaved, previous, onCompleted, weightModeOn, readOnly }: {
   ex: SharedRoutineExercise
+  readOnly: boolean
   weightModeOn: boolean
   sets: number
   token: string
@@ -1643,13 +1676,38 @@ function KgInputs({ ex, sets, token, logged, onSaved, previous, onCompleted, wei
     return m ? m[0] : '—'
   }
 
+  /** Lo indicado, solo si es un valor exacto: de «8-10» no se puede saber cuántas hizo. */
+  function exactPlan(i: number): { kg: string; reps: string } {
+    const kg = placeholder(i)
+    const reps = rowReps(ex, plan, i).trim()
+    return { kg: (parseKg(kg) ?? 0) > 0 ? kg : '', reps: !timeRows[i] && /^\d+$/.test(reps) ? reps : '' }
+  }
+
+  // Series ya tildadas a las que les falta anotar algo que el entrenador indicó.
+  const toFill = readOnly
+    ? []
+    : values.flatMap((v, i) => {
+        const p = exactPlan(i)
+        const kg = v.trim() ? '' : p.kg
+        const reps = repsValues[i]?.trim() ? '' : p.reps
+        return logged[i + 1]?.completed && status[i] !== 'saving' && (kg || reps) ? [{ i, kg, reps }] : []
+      })
+  const fillsKg = toFill.some((f) => f.kg)
+  const fillsReps = toFill.some((f) => f.reps)
+
+  /** «Hice lo indicado»: el alumno lo confirma y recién ahí se anota. */
+  function fillPlanned() {
+    setValues((prev) => prev.map((v, i) => toFill.find((f) => f.i === i)?.kg || v))
+    setRepsValues((prev) => prev.map((v, i) => toFill.find((f) => f.i === i)?.reps || v))
+    for (const f of toFill) void save(f.i, f.kg || (values[f.i] ?? ''), f.reps || (repsValues[f.i] ?? ''), true)
+  }
+
   return (
     <div className="hhr-kg">
-      <p className="hhr-kg-hint">Tildá cada serie al terminar. {allTime ? 'Los kilos son opcionales.' : 'Las reps y los kilos son opcionales.'}{anyTime ? ' ´´ son segundos y ´ minutos.' : ''}</p>
       {weightModeOn ? (
         <div className="hhr-kgmode">
-          <span>Los kilos que anoto son</span>
-          <div role="radiogroup" aria-label="Cómo anotás los kilos">
+          <span>Anoto los kilos</span>
+          <div role="radiogroup" aria-label="Cómo anotás los kilos" data-at={mode === 'total' ? 0 : 1}>
             {(['total', 'lado'] as const).map((m) => (
               <label key={m} className={mode === m ? 'is-on' : undefined}>
                 <input type="radio" name={`hhr-kgmode-${ex.id}`} value={m} checked={mode === m} onChange={() => changeMode(m)} />
@@ -1708,19 +1766,30 @@ function KgInputs({ ex, sets, token, logged, onSaved, previous, onCompleted, wei
                   onBlur={(e) => void save(i, e.target.value, repsValues[i] ?? '')}
                   onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
                 />
-                <span aria-hidden>kg</span>
               </label>
               <button type="button" className="hhr-setcheck" aria-pressed={completed} disabled={saving}
                 aria-label={`${completed ? 'Desmarcar' : 'Completar'} serie ${i + 1} de ${niceCase(ex.name) || 'ejercicio'}`}
                 onPointerDown={(e) => e.preventDefault()}
                 onClick={() => void save(i, v, repsValues[i] ?? '', !completed)}>
-                {completed && !saving ? <Check size={18} strokeWidth={3} aria-hidden /> : null}
+                {completed && !saving ? <Check size={20} strokeWidth={3} aria-hidden /> : null}
               </button>
               {status[i] === 'error' ? <p className="hhr-error hhr-row-error" id={errorId} role="alert">{errors[i]} <button type="button" onClick={() => void save(i, attempts.current[i]?.raw ?? v, attempts.current[i]?.rawReps ?? repsValues[i] ?? '', attempts.current[i]?.completed)}>Reintentar</button></p> : null}
             </li>
           )
         })}
       </ol>
+      {toFill.length ? (
+        <HhrButton className="hhr-kg-fill" onClick={fillPlanned}>
+          <CheckCheck size={18} strokeWidth={2.2} aria-hidden />
+          <span>
+            <b>Hice lo indicado</b>
+            <small>
+              Anotar {fillsKg && fillsReps ? 'las reps y los kilos' : fillsKg ? 'los kilos' : 'las reps'} en {toFill.length === 1 ? 'la serie tildada' : `las ${toFill.length} series tildadas`}
+            </small>
+          </span>
+        </HhrButton>
+      ) : null}
+      <p className="hhr-kg-hint">Tocá el círculo al terminar cada serie. {allTime ? 'Los kilos son opcionales.' : 'Las reps y los kilos son opcionales.'}{anyTime ? ' ´´ son segundos y ´ minutos.' : ''}</p>
     </div>
   )
 }
@@ -1780,11 +1849,6 @@ function useViewSize(): [ViewSize, () => void] {
     window.dispatchEvent(new Event('hh-rutina-vista'))
   }, [])
   return [size, cycle]
-}
-
-/** Botón de la app del alumno (estilos propios de public-routine.css). */
-function HhrButton(props: ButtonHTMLAttributes<HTMLButtonElement>) {
-  return <button type="button" {...props} />
 }
 
 function ViewSizeButton() {
@@ -1867,36 +1931,6 @@ function useInstallableRoutine() {
       html.style.background = oldBg
     }
   }, [])
-}
-
-function buzz(pattern: number | number[]) {
-  try {
-    navigator.vibrate?.(pattern)
-  } catch {
-    // Sin vibración (iPhone, compu): no pasa nada.
-  }
-}
-
-/** Cuenta regresiva del descanso; al llegar a cero vibra y se va. */
-function RestTimer({ until, total, onDone }: { until: number; total: number; onDone: () => void }) {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 250)
-    return () => clearInterval(t)
-  }, [until])
-  const left = Math.max(0, (until - now) / 1000)
-  useEffect(() => {
-    if (left > 0) return
-    buzz([90, 60, 90])
-    onDone()
-  }, [left, onDone])
-  return (
-    <div className="hhr-rest" role="timer" aria-label={`Descanso: quedan ${clockLabel(left)}`}>
-      <span>Descanso</span>
-      <b>{clockLabel(Math.ceil(left))}</b>
-      <i style={{ width: `${total ? (left / total) * 100 : 0}%` }} aria-hidden />
-    </div>
-  )
 }
 
 /** Cierres del día y series tildadas, para saber en qué semana y día va el alumno. */
