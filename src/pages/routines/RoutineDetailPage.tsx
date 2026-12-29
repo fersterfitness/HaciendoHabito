@@ -24,7 +24,8 @@ import { recoverStaleRoutinePdfs } from '@/lib/pdf/routinePdfRecovery'
 import { formatDate, cn } from '@/lib/utils'
 import { ROUTINE_STATUSES } from '@/lib/constants'
 import { type ExerciseMeta, parseExerciseMeta, buildExerciseTechnicalNotes } from '@/lib/routine/exerciseMeta'
-import { isMultiarticularExercise, segmentSourceExercises, prescriptionPatchFrom } from '@/lib/routine/copyDayPrescriptions'
+import { segmentSourceExercises, prescriptionPatchFrom } from '@/lib/routine/copyDayPrescriptions'
+import { rebaseExerciseLoads } from '@/lib/routine/rmLoads'
 import { dayInsertPayload, exerciseInsertPayload } from '@/lib/routine/copyRoutineDay'
 import { fetchStudentRmLookup, resolveRmKgForExercise, type StudentRmLookup } from '@/lib/routine/studentRmLookup'
 import { serializeBlocksToBlueprint } from '@/lib/routine/routineBlueprint'
@@ -602,27 +603,24 @@ export function RoutineDetailPage() {
     setCopyMenuBlock(null)
     const loadingId = toast.loading('Copiando semana...')
     try {
+      await pendingWrites()
       for (const day of source.days) {
         const { data: newDay, error: dayErr } = await supabase
           .from('routine_days')
           .insert({ block_id: targetId, day_name: day.day_name, muscle_focus: day.muscle_focus, warmup_notes: day.warmup_notes, sort_order: target.days.length + day.sort_order })
           .select().single()
-        if (dayErr || !newDay) continue
+        if (dayErr || !newDay) throw new Error(dayErr?.message ?? 'No se pudo copiar un día')
         for (const ex of day.exercises) {
-          await supabase.from('routine_exercises').insert({
-            day_id: newDay.id, exercise_id: ex.exercise_id, sort_order: ex.sort_order,
-            sets: ex.sets, reps_min: ex.reps_min, reps_max: ex.reps_max, reps_scheme: ex.reps_scheme,
-            weight_kg: ex.weight_kg, rir: ex.rir, rpe: ex.rpe, rest_seconds: ex.rest_seconds,
-            tempo: ex.tempo, technical_notes: ex.technical_notes, is_superset: ex.is_superset, superset_group: ex.superset_group,
-          })
+          const { error: exErr } = await supabase.from('routine_exercises').insert(exerciseInsertPayload(ex, newDay.id))
+          if (exErr) throw new Error(exErr.message)
         }
       }
       toast.dismiss(loadingId)
       toast.success(`Semana copiada a "${target.name}"`)
       fetchData()
-    } catch {
-      toast.dismiss(loadingId)
-      toast.error('Error al copiar semana')
+    } catch (error) {
+      toast.error(`La semana no se copió entera: ${error instanceof Error ? error.message : 'error al copiar'}`, { id: loadingId })
+      fetchData()
     }
   }
 
@@ -633,6 +631,7 @@ export function RoutineDetailPage() {
     if (!source || !target || !sourceDay) return
     const loadingId = toast.loading(`Copiando «${sourceDay.day_name}» a ${target.name}...`)
     try {
+      await pendingWrites()
       const { data: newDay, error: dayErr } = await supabase
         .from('routine_days')
         .insert(dayInsertPayload(sourceDay, targetBlockId, target.days.length))
@@ -705,23 +704,7 @@ export function RoutineDetailPage() {
           if (dayErr || !newDay) throw new Error(dayErr?.message ?? 'No se pudo copiar un día')
 
           for (const ex of day.exercises) {
-            const { error: exErr } = await supabase.from('routine_exercises').insert({
-              day_id: newDay.id,
-              exercise_id: ex.exercise_id,
-              sort_order: ex.sort_order,
-              sets: ex.sets,
-              reps_min: ex.reps_min,
-              reps_max: ex.reps_max,
-              reps_scheme: ex.reps_scheme,
-              weight_kg: ex.weight_kg,
-              rir: ex.rir,
-              rpe: ex.rpe,
-              rest_seconds: ex.rest_seconds,
-              tempo: ex.tempo,
-              technical_notes: ex.technical_notes,
-              is_superset: ex.is_superset,
-              superset_group: ex.superset_group,
-            })
+            const { error: exErr } = await supabase.from('routine_exercises').insert(exerciseInsertPayload(ex, newDay.id))
             if (exErr) throw new Error(exErr.message)
           }
         }
@@ -801,6 +784,7 @@ export function RoutineDetailPage() {
     if (!block || !sourceDay) return
     const loadingId = toast.loading('Duplicando día...')
     try {
+      await pendingWrites()
       const { data: createdDay, error: dayErr } = await supabase
         .from('routine_days')
         .insert({
@@ -816,23 +800,8 @@ export function RoutineDetailPage() {
       if (dayErr || !createdDay) throw new Error(dayErr?.message ?? 'No se pudo duplicar el día')
 
       for (const ex of sourceDay.exercises) {
-        await supabase.from('routine_exercises').insert({
-          day_id: createdDay.id,
-          exercise_id: ex.exercise_id,
-          sort_order: ex.sort_order,
-          sets: ex.sets,
-          reps_min: ex.reps_min,
-          reps_max: ex.reps_max,
-          reps_scheme: ex.reps_scheme,
-          weight_kg: ex.weight_kg,
-          rir: ex.rir,
-          rpe: ex.rpe,
-          rest_seconds: ex.rest_seconds,
-          tempo: ex.tempo,
-          technical_notes: ex.technical_notes,
-          is_superset: ex.is_superset,
-          superset_group: ex.superset_group,
-        })
+        const { error: exErr } = await supabase.from('routine_exercises').insert(exerciseInsertPayload(ex, createdDay.id))
+        if (exErr) throw new Error(exErr.message)
       }
       toast.success('Día duplicado', { id: loadingId })
       fetchData()
@@ -843,16 +812,27 @@ export function RoutineDetailPage() {
 
   // ── Exercises ─────────────────────────────────────────────────────────────
 
+  /** Al cambiar el ejercicio, los kilos por porcentaje eran del 1RM del anterior: se rehacen con el del nuevo. */
+  function replacementPatch(ex: ExWithExercise, exercise: Exercise): Partial<RoutineExercise> {
+    return {
+      exercise_id: exercise.id,
+      // El video propio era del ejercicio anterior.
+      video_url: null,
+      ...rebaseExerciseLoads(ex, resolveRmKgForExercise(rmLookup, exercise.id, exercise.name) ?? null),
+    }
+  }
+
   async function replaceRoutineExercise(dayId: string, routineExerciseId: string, exercise: Exercise) {
     // Feedback 12/12 (2): el mismo ejercicio en las otras semanas/días, para ofrecer cambiarlo en todas.
     const before = blocks.flatMap((b) => b.days.flatMap((d) => d.exercises)).find((e) => e.id === routineExerciseId)
-    const others = before
+    const others = before && before.exercise_id !== exercise.id
       ? blocks.flatMap((b) => b.days.flatMap((d) => d.exercises.filter((e) => e.id !== routineExerciseId && e.exercise_id === before.exercise_id)))
       : []
+    if (!before) return
+    await pendingWrites()
     const { data, error } = await supabase
       .from('routine_exercises')
-      // Mantener series/reps/etc.; al cambiar el movimiento del catálogo, el video custom del día anterior no aplica.
-      .update({ exercise_id: exercise.id, video_url: null })
+      .update(replacementPatch(before, exercise))
       .eq('id', routineExerciseId)
       .select('*, exercise:exercise_library(*, muscle_group:muscle_groups(id, name, slug))')
       .single()
@@ -872,8 +852,9 @@ export function RoutineDetailPage() {
       })),
     )
     setShowExercisePicker(null)
-    if (!others.length || before?.exercise_id === exercise.id) return
-    const oldName = before?.exercise?.name ?? 'El ejercicio'
+    setApplyNonce((n) => n + 1) // las filas muestran los kilos nuevos
+    if (!others.length) return
+    const oldName = before.exercise?.name ?? 'El ejercicio'
     const all = await confirmDialog({
       title: '¿Cambiarlo también en las otras semanas?',
       description: `${oldName} aparece ${others.length} ${others.length === 1 ? 'vez más' : 'veces más'} en esta rutina. Se cambia por ${exercise.name} en todas, con las series, repeticiones y notas de cada una. «Cancelar» lo deja cambiado solo acá.`,
@@ -881,20 +862,24 @@ export function RoutineDetailPage() {
       variant: 'warning',
     })
     if (!all) return
-    const { data: rows, error: err2 } = await supabase
-      .from('routine_exercises')
-      .update({ exercise_id: exercise.id, video_url: null })
-      .in('id', others.map((e) => e.id))
-      .select('*, exercise:exercise_library(*, muscle_group:muscle_groups(id, name, slug))')
-    if (err2) {
-      toast.error(err2.message)
-      return
-    }
-    const byId = new Map(((rows ?? []) as unknown as ExWithExercise[]).map((r) => [r.id, r]))
+    const results = await Promise.all(
+      others.map((e) =>
+        supabase
+          .from('routine_exercises')
+          .update(replacementPatch(e, exercise))
+          .eq('id', e.id)
+          .select('*, exercise:exercise_library(*, muscle_group:muscle_groups(id, name, slug))')
+          .single(),
+      ),
+    )
+    const byId = new Map(results.flatMap((r) => (r.data ? [r.data as unknown as ExWithExercise] : [])).map((r) => [r.id, r]))
     setBlocks((prev) =>
       prev.map((b) => ({ ...b, days: b.days.map((d) => ({ ...d, exercises: d.exercises.map((e) => byId.get(e.id) ?? e) })) })),
     )
-    toast.success(`Cambiado en ${byId.size + 1} lugares`)
+    setApplyNonce((n) => n + 1)
+    const failed = others.length - byId.size
+    if (failed) toast.error(`Se cambió en ${byId.size + 1} lugares, pero en ${failed} no se pudo. Revisalos.`)
+    else toast.success(`Cambiado en ${byId.size + 1} lugares`)
   }
 
   async function addExercise(dayId: string, exercise: Exercise, extra?: Partial<RoutineExercise>) {
@@ -978,8 +963,12 @@ export function RoutineDetailPage() {
     toast.success(`"${preset.name}" pegado en ${day.day_name || 'el día'}`)
   }
 
-  async function updateExercise(dayId: string, exId: string, patch: Partial<RoutineExercise>) {
-    await supabase.from('routine_exercises').update(patch).eq('id', exId)
+  /** Guardados en curso por ejercicio: van en orden, y copiar los espera para no leer datos viejos de la base. */
+  const writesRef = useRef(new Map<string, Promise<unknown>>())
+  const pendingWrites = () => Promise.all(writesRef.current.values())
+
+  async function updateExercise(dayId: string, exId: string, patch: Partial<RoutineExercise>): Promise<boolean> {
+    // Primero en pantalla: si se copia enseguida, ya sale lo nuevo.
     setBlocks((prev) => prev.map((b) => ({
       ...b,
       days: b.days.map((d) => d.id === dayId ? {
@@ -987,6 +976,15 @@ export function RoutineDetailPage() {
         exercises: d.exercises.map((e) => e.id === exId ? { ...e, ...patch } : e),
       } : d),
     })))
+    const write = (writesRef.current.get(exId) ?? Promise.resolve()).then(async () => {
+      const { error } = await supabase.from('routine_exercises').update(patch).eq('id', exId)
+      return error
+    })
+    writesRef.current.set(exId, write)
+    const error = await write
+    if (writesRef.current.get(exId) === write) writesRef.current.delete(exId)
+    if (error) toast.error(`No se guardó el último cambio: ${error.message}`, { id: 'exercise-save' })
+    return !error
   }
 
   /** Arma el patch del ejercicio para una semana del método (reps, %RM→peso, RPE, RIR, descanso, aclaración). */
@@ -1036,7 +1034,7 @@ export function RoutineDetailPage() {
     }
 
     const sortedBlocks = [...blocks].sort((a, b) => a.sort_order - b.sort_order)
-    const updates: Promise<void>[] = []
+    const updates: Promise<boolean>[] = []
 
     sortedBlocks.forEach((block, weekIdx) => {
       const wk = plan[weekIdx]
@@ -1182,9 +1180,11 @@ export function RoutineDetailPage() {
             const srcEx = sourceSorted[seg.indices[k]]
             const tgtEx = targetSorted[tp + k]
             const patch = prescriptionPatchFrom(srcEx, tgtEx, {
-              copyRepsScheme: isMultiarticularExercise(srcEx.exercise),
-              // Los kilos por porcentaje se recalculan con el 1RM del ejercicio de destino.
-              targetRmKg: resolveRmKgForExercise(rmLookup, tgtEx.exercise_id, tgtEx.exercise?.name) ?? null,
+              // Los kilos por porcentaje se recalculan con el 1RM del ejercicio de destino. Si es el mismo
+              // ejercicio van tal cual (el entrenador pudo redondearlos a mano).
+              ...(srcEx.exercise_id === tgtEx.exercise_id
+                ? {}
+                : { targetRmKg: resolveRmKgForExercise(rmLookup, tgtEx.exercise_id, tgtEx.exercise?.name) ?? null }),
             })
             if (seg.kind === 'circuit' && newGroupId != null) {
               patch.is_superset = true
@@ -1193,7 +1193,7 @@ export function RoutineDetailPage() {
               patch.is_superset = false
               patch.superset_group = null
             }
-            await updateExercise(tid, tgtEx.id, patch)
+            if (!(await updateExercise(tid, tgtEx.id, patch))) throw new Error('La copia quedó incompleta: volvé a intentar')
           }
           tp += n
         }
@@ -1206,8 +1206,9 @@ export function RoutineDetailPage() {
         { id: loadingId },
       )
     } catch (err) {
-      toast.dismiss(loadingId)
-      toast.error(err instanceof Error ? err.message : 'Error al copiar')
+      toast.error(err instanceof Error ? err.message : 'Error al copiar', { id: loadingId })
+    } finally {
+      setApplyNonce((n) => n + 1) // sin esto las filas de destino seguían mostrando (y volvían a guardar) lo viejo
     }
   }
 
@@ -1720,7 +1721,7 @@ export function RoutineDetailPage() {
           }
           subtitle={
             showExercisePicker.replaceRoutineExerciseId
-              ? 'Se mantienen series, repeticiones, pesos y notas de esta fila.'
+              ? 'Se mantienen series, repeticiones y notas. Los kilos por porcentaje se recalculan con el 1RM del ejercicio nuevo.'
               : undefined
           }
           onPastePreset={

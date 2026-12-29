@@ -1,4 +1,5 @@
 import { buildExerciseTechnicalNotes, parseExerciseMeta, type ExerciseMeta } from '@/lib/routine/exerciseMeta'
+import { kgFromPct, parsePct, rebaseSeriesPlan } from '@/lib/routine/rmLoads'
 import type { Exercise, RoutineExercise } from '@/types/database'
 
 const MULTIARTICULAR_SLUG = 'multiarticulares'
@@ -10,6 +11,7 @@ export type ExercisePrescriptionPatch = Pick<
   | 'reps_max'
   | 'reps_scheme'
   | 'weight_kg'
+  | 'percent_rm'
   | 'rir'
   | 'rpe'
   | 'rest_seconds'
@@ -20,7 +22,7 @@ export type ExercisePrescriptionPatch = Pick<
   | 'superset_group'
 >
 
-/** Ejercicios del grupo muscular «Multiarticulares» copian reps por serie al duplicar el día. */
+/** Ejercicios del grupo muscular «Multiarticulares»: al poner un % del 1RM, el peso se carga solo. */
 export function isMultiarticularExercise(
   exercise?: Pick<Exercise, 'muscle_group'> | null,
 ): boolean {
@@ -30,13 +32,13 @@ export function isMultiarticularExercise(
 
 /**
  * Copia prescipción (series, cargas, descanso, META: circuito, %1RM, etc.) sin `exercise_id`.
- * Las NOTAS libres no se copian. Las reps por serie solo si `copyRepsScheme` (multiarticulares).
+ * Las NOTAS libres no se copian. Las reps por serie van siempre: antes solo en multiarticulares, y quedaba el plan
+ * nuevo («AMRAP») con las reps viejas del destino («15,12,10») arriba (feedback 29/12).
  */
 export function prescriptionPatchFrom(
   src: RoutineExercise,
   target?: RoutineExercise,
   options?: {
-    copyRepsScheme?: boolean
     /**
      * 1RM del alumno para el ejercicio de DESTINO (`null` = no tiene). Si se pasa, los kilos que salen
      * de un porcentaje se recalculan con ese 1RM: cada ejercicio tiene el suyo, y copiar los kilos del
@@ -48,19 +50,20 @@ export function prescriptionPatchFrom(
   const parsed = parseExerciseMeta(src.technical_notes)
   const rebase = options?.targetRmKg !== undefined
   const rm = options?.targetRmKg ?? null
-  const meta = rebase ? rebaseMetaLoads(parsed.meta, rm) : parsed.meta
+  const meta = rebase ? rebaseSeriesPlan(parsed.meta, rm) : parsed.meta
   const keepUserNotes = target ? parseExerciseMeta(target.technical_notes).userNotes : ''
   const technical_notes = buildExerciseTechnicalNotes(keepUserNotes, meta) || null
-  const copyReps = options?.copyRepsScheme !== false
-  const pct = parsePct(parsed.meta.percent1rm)
+  const pct = parsePct(parsed.meta.percent1rm) ?? parsePct(src.percent_rm)
   const weight_kg = rebase && pct != null ? kgFromPct(rm, pct) : src.weight_kg
 
   return {
     sets: src.sets,
     reps_min: src.reps_min,
     reps_max: src.reps_max,
-    reps_scheme: copyReps ? src.reps_scheme : (target?.reps_scheme ?? null),
+    // Si el origen no tiene nada escrito, no se borra lo que ya había en el destino.
+    reps_scheme: src.reps_scheme?.trim() || repsFromPlan(parsed.meta) || (target?.reps_scheme ?? null),
     weight_kg,
+    percent_rm: pct != null && pct <= 200 ? pct : null, // tope de la base
     rir: src.rir,
     rpe: src.rpe,
     rest_seconds: src.rest_seconds,
@@ -72,27 +75,10 @@ export function prescriptionPatchFrom(
   }
 }
 
-function parsePct(raw: string | undefined): number | null {
-  const n = Number((raw ?? '').replace(',', '.'))
-  return raw?.trim() && Number.isFinite(n) && n > 0 ? n : null
-}
-
-function kgFromPct(rmKg: number | null, pct: number): number | null {
-  return rmKg != null && rmKg > 0 ? Math.round(rmKg * (pct / 100) * 10) / 10 : null
-}
-
-/** El plan serie por serie guarda los kilos ya calculados: se rehacen con el 1RM del destino. */
-function rebaseMetaLoads(meta: ExerciseMeta, rmKg: number | null): ExerciseMeta {
-  if (!meta.seriesPlan?.length) return meta
-  return {
-    ...meta,
-    seriesPlan: meta.seriesPlan.map((s) => {
-      const pct = parsePct(s.pct)
-      if (pct == null) return s
-      const kg = kgFromPct(rmKg, pct)
-      return { ...s, kg: kg != null ? String(kg) : '' }
-    }),
-  }
+/** Reps de todas las series del plan («AMRAP,AMRAP»); null si falta alguna. */
+function repsFromPlan(meta: ExerciseMeta): string | null {
+  const plan = meta.seriesPlan ?? []
+  return plan.length > 0 && plan.every((s) => s.reps?.trim()) ? plan.map((s) => s.reps!.trim()).join(',') : null
 }
 
 /** Segmenta por orden: ejercicio suelto o circuito (mismo superset_group consecutivo). */

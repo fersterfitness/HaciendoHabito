@@ -1,5 +1,6 @@
 import { addDays, format, parseISO } from 'date-fns'
 import { supabase } from '@/lib/supabase'
+import { rebaseRoutineForStudent } from '@/lib/routine/rmLoads'
 import { copyStructureFromTemplate } from '@/lib/routine/copyRoutineStructure'
 import { applyBlueprintPayloadToRoutine, type RoutineBlueprintPayload } from '@/lib/routine/routineBlueprint'
 import { blueprintLibraryRoutineId, blueprintObjective } from '@/lib/routine/blueprintFolders'
@@ -84,6 +85,7 @@ export async function assignPresetMacro(opts: {
     const id = (ins.data as { id: string }).id
     if (libId) await copyStructureFromTemplate(libId, id, start)
     else await applyBlueprintPayloadToRoutine(id, slot.bp.payload as RoutineBlueprintPayload, { startDate: start })
+    await rebaseRoutineForStudent(id, opts.studentId)
     done.push({ meso: slot.meso, weeks })
     cursor = addDays(cursor, weeks * 7)
   }

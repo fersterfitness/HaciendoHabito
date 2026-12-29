@@ -1,12 +1,13 @@
 import { Button } from '@/components/ui/Button'
 import { controlSmClassName } from '@/lib/formControlClasses'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Trash2, GripVertical, Link2, Unlink, ArrowUp, ArrowDown, ExternalLink, RefreshCw, ChevronDown } from 'lucide-react'
 import { IS_V2 } from '@/lib/uiVersion'
-import { useDebounce } from '@/hooks/useDebounce'
+import { usePatchSaver } from '@/hooks/usePatchSaver'
 import { cn } from '@/lib/utils'
 import { type ExerciseMeta, type SeriesPlanEntry, type WeightMode, parseExerciseMeta, buildExerciseTechnicalNotes, barKgOf, perSideKg, totalFromSideKg, weightModeOf, WEIGHT_MODE_LABEL } from '@/lib/routine/exerciseMeta'
 import { isMultiarticularExercise } from '@/lib/routine/copyDayPrescriptions'
+import { loadsMismatchRm, parsePct, rebaseSeriesPlan, kgFromPct } from '@/lib/routine/rmLoads'
 import { TrainingMethodPicker } from '@/components/routines/TrainingMethodPicker'
 import type { RoutineExercise, TrainingMethod } from '@/types/database'
 import { type ExWithExercise, parseRestToSeconds } from './routineDetailShared'
@@ -69,8 +70,19 @@ export function ExerciseRow({ exercise, onUpdate, onApplyMethodWeekPlan, onApply
   const libraryVideo = (exercise.exercise?.video_url ?? '').trim()
   const effectiveVideo = videoUrl || libraryVideo
 
-  // Debounced save — fires 600ms after last keystroke
-  const save = useDebounce(onUpdate, 600)
+  /** Cambios de la meta todavía sin guardar: el siguiente campo que se toca tiene que partir de ellos. */
+  const pendingMeta = useRef<ExerciseMeta>({})
+  /** Los ya enviados que todavía no volvieron en `exercise` (hasta que se redibuja la fila). */
+  const sentMeta = useRef<ExerciseMeta>({})
+  useEffect(() => {
+    sentMeta.current = {}
+  }, [exercise.technical_notes])
+  // Guarda 600 ms después de la última tecla, o al salir de la celda.
+  const { save, flush } = usePatchSaver<Partial<RoutineExercise>>((patch) => {
+    sentMeta.current = { ...sentMeta.current, ...pendingMeta.current }
+    pendingMeta.current = {}
+    onUpdate(patch)
+  })
   const hasPercent = percent1rm.trim().length > 0
   const pctNum = hasPercent ? Number(percent1rm) : NaN
   const suggestedWeight =
@@ -80,10 +92,10 @@ export function ExerciseRow({ exercise, onUpdate, onApplyMethodWeekPlan, onApply
   const isMultiarticular = isMultiarticularExercise(exercise.exercise)
 
   /** Meta persistida en `technical_notes` (incl. circuitNote del circuito); no usar solo `initialMeta` del primer render. */
-  function saveMeta(nextMeta: ExerciseMeta, overrides?: Partial<RoutineExercise>) {
-    const base = parseExerciseMeta(exercise.technical_notes).meta
-    const merged = { ...base, ...nextMeta }
-    const technicalNotes = buildExerciseTechnicalNotes(notes, merged)
+  function saveMeta(nextMeta: ExerciseMeta, overrides?: Partial<RoutineExercise>, userNotes = notes) {
+    pendingMeta.current = { ...pendingMeta.current, ...nextMeta }
+    const merged = { ...parseExerciseMeta(exercise.technical_notes).meta, ...sentMeta.current, ...pendingMeta.current }
+    const technicalNotes = buildExerciseTechnicalNotes(userNotes, merged)
     save({ technical_notes: technicalNotes || null, ...overrides })
   }
 
@@ -94,11 +106,9 @@ export function ExerciseRow({ exercise, onUpdate, onApplyMethodWeekPlan, onApply
     if (!next[idx]) return
     next[idx] = { ...next[idx], [field]: value }
     for (const s of next) {
-      const p = Number((s.pct ?? '').replace(',', '.'))
-      s.kg =
-        rmKg && s.pct?.trim() && Number.isFinite(p) && p > 0
-          ? String(Math.round(rmKg * (p / 100) * 10) / 10)
-          : undefined
+      const p = parsePct(s.pct)
+      const kg = p != null ? kgFromPct(rmKg, p) : null
+      s.kg = kg != null ? String(kg) : undefined
     }
     setSeriesPlan(next)
     // Sincroniza «Reps por serie» para guía/registro cuando todas las series tienen reps.
@@ -116,14 +126,18 @@ export function ExerciseRow({ exercise, onUpdate, onApplyMethodWeekPlan, onApply
 
   function onNotesChange(v: string) {
     setNotes(v)
-    const baseMeta = parseExerciseMeta(exercise.technical_notes).meta
-    const technicalNotes = buildExerciseTechnicalNotes(v, {
-      ...baseMeta,
-      restText: restText || undefined,
-      rpeText: rpeText || undefined,
-      percent1rm: percent1rm || undefined,
-    })
-    save({ technical_notes: technicalNotes || null })
+    saveMeta({ restText: restText || undefined, rpeText: rpeText || undefined, percent1rm: percent1rm || undefined }, undefined, v)
+  }
+
+  // Rutinas que ya quedaron con los kilos de otro ejercicio (o de un 1RM viejo): se avisa y se arregla con un toque.
+  const wrongLoads = loadsMismatchRm({ weightKg: weight, percent1rm, seriesPlan }, rmKg)
+  function recalcLoads() {
+    const rm = rmKg ?? null
+    const next = rebaseSeriesPlan({ seriesPlan }, rm).seriesPlan ?? []
+    const nextWeight = weight != null && suggestedWeight != null ? suggestedWeight : weight
+    setSeriesPlan(next)
+    setWeight(nextWeight)
+    saveMeta({ seriesPlan: next }, { weight_kg: nextWeight })
   }
 
   function seriesTable() {
@@ -205,7 +219,7 @@ export function ExerciseRow({ exercise, onUpdate, onApplyMethodWeekPlan, onApply
   }
 
   return (
-    <div className={cn('bg-surface-card rounded-xl p-3 space-y-2', IS_V2 && 'max-sm:p-2.5')}>
+    <div className={cn('bg-surface-card rounded-xl p-3 space-y-2', IS_V2 && 'max-sm:p-2.5')} onBlur={flush}>
       <div className="flex items-center gap-2">
         <GripVertical className={cn('h-3.5 w-3.5 text-ink-muted shrink-0', IS_V2 && 'max-sm:hidden')} />
         <span className="flex-1 text-xs font-semibold text-ink-primary truncate">
@@ -293,6 +307,19 @@ export function ExerciseRow({ exercise, onUpdate, onApplyMethodWeekPlan, onApply
       ) : null}
 
       <CoachNoteField exerciseName={exercise.exercise?.name ?? null} exerciseId={exercise.id} />
+
+      {wrongLoads ? (
+        <div role="status" className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-status-expired/10 px-2.5 py-1.5 text-2xs text-ink-secondary">
+          <span className="min-w-0 flex-1">
+            {rmKg != null
+              ? `Los kilos por porcentaje no salen del 1RM de este ejercicio (${rmKg} kg).`
+              : 'Tiene kilos calculados con otro 1RM: este ejercicio no tiene uno cargado.'}
+          </span>
+          <Button type="button" variant="secondary" size="sm" onClick={recalcLoads}>
+            {rmKg != null ? 'Recalcular' : 'Quitar esos kilos'}
+          </Button>
+        </div>
+      ) : null}
 
       {IS_V2 ? (
         <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
@@ -526,14 +553,14 @@ export function ExerciseRow({ exercise, onUpdate, onApplyMethodWeekPlan, onApply
                     rpeText: rpeText || undefined,
                     percent1rm: v || undefined,
                   },
-                  { weight_kg: suggested },
+                  { weight_kg: suggested, percent_rm: pctColumn(v) },
                 )
               } else {
                 saveMeta({
                   restText: restText || undefined,
                   rpeText: rpeText || undefined,
                   percent1rm: v || undefined,
-                })
+                }, { percent_rm: pctColumn(v) })
               }
             }}
           />
@@ -616,6 +643,12 @@ export function ExerciseRow({ exercise, onUpdate, onApplyMethodWeekPlan, onApply
       ) : null}
     </div>
   )
+}
+
+/** El % también va en su columna (la lee el link del alumno); fuera de lo que acepta la base, queda vacía. */
+function pctColumn(raw: string): number | null {
+  const n = parsePct(raw)
+  return n != null && n <= 200 ? n : null
 }
 
 /** v2 · Botón para plegar una sección del ejercicio. */

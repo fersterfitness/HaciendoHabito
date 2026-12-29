@@ -1,7 +1,7 @@
 import { controlSmClassName } from '@/lib/formControlClasses'
 import { useEffect, useState } from 'react'
 import { Plus, Trash2, GripVertical, ChevronDown, ChevronRight, Check, Copy, ArrowUp, ArrowDown, Droplets } from 'lucide-react'
-import { useDebounce } from '@/hooks/useDebounce'
+import { usePatchSaver } from '@/hooks/usePatchSaver'
 import { Textarea } from '@/components/ui/Input'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { Button } from '@/components/ui/Button'
@@ -45,7 +45,7 @@ export function BlockCard({
   onAddExercise: (dayId: string) => void
   onPastePreset: (dayId: string) => void
   onReplaceExercise: (dayId: string, routineExerciseId: string) => void
-  onUpdateExercise: (dayId: string, exId: string, patch: Partial<RoutineExercise>) => void | Promise<void>
+  onUpdateExercise: (dayId: string, exId: string, patch: Partial<RoutineExercise>) => void | Promise<unknown>
   onApplyMethodWeekPlan: (sourceEx: RoutineExercise, method: TrainingMethod) => void | Promise<void>
   onApplyMethodWeekPlanAllDays: (sourceEx: RoutineExercise, method: TrainingMethod) => void | Promise<void>
   onCircuitNoteChange: (dayId: string, groupId: number, value: string) => void
@@ -60,7 +60,7 @@ export function BlockCard({
   const [editingName, setEditingName] = useState(false)
   const [name, setName] = useState(block.name)
   const [blockNotes, setBlockNotes] = useState(block.notes ?? '')
-  const saveBlockNotes = useDebounce(onUpdateBlock, 600)
+  const { save: saveBlockNotes, flush: flushBlockNotes } = usePatchSaver(onUpdateBlock)
   const otherBlocks = allBlocks.filter((b) => b.id !== block.id)
   const weekN = (stripeIndex ?? 0) + 1
   const weekDone = checkInFinished || (checkInWeekNumber != null && weekN <= checkInWeekNumber)
@@ -82,6 +82,7 @@ export function BlockCard({
   return (
     <div
       id={`routine-week-${block.id}`}
+      onBlur={flushBlockNotes}
       className={cn(
         'scroll-mt-20 rounded-2xl border overflow-hidden shadow-sm',
         stripeIndex % 2 === 0

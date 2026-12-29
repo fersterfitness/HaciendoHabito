@@ -61,4 +61,26 @@ describe('prescriptionPatchFrom · kilos por porcentaje', () => {
   it('sin `targetRmKg` se comporta como antes', () => {
     expect(prescriptionPatchFrom(bench, exercise({})).weight_kg).toBe(102)
   })
+
+  it('copia el porcentaje también en su columna, para que no quede el del ejercicio anterior', () => {
+    expect(prescriptionPatchFrom(bench, exercise({ percent_rm: 60 })).percent_rm).toBe(77)
+    expect(prescriptionPatchFrom(exercise({}), exercise({ percent_rm: 60 })).percent_rm).toBeNull()
+  })
+})
+
+describe('prescriptionPatchFrom · reps por serie', () => {
+  const amrap = buildExerciseTechnicalNotes('', { seriesPlan: [{ reps: 'AMRAP', rpeRir: '10' }, { reps: 'AMRAP', rpeRir: '10' }] })
+
+  it('van siempre las del origen, sin dejar las viejas del destino', () => {
+    const patch = prescriptionPatchFrom(exercise({ reps_scheme: 'AMRAP,AMRAP', technical_notes: amrap }), exercise({ reps_scheme: '15,12,10' }))
+    expect(patch.reps_scheme).toBe('AMRAP,AMRAP')
+  })
+
+  it('si el origen las tiene solo en el plan por serie, salen de ahí', () => {
+    expect(prescriptionPatchFrom(exercise({ technical_notes: amrap }), exercise({ reps_scheme: '15,12,10' })).reps_scheme).toBe('AMRAP,AMRAP')
+  })
+
+  it('si el origen no tiene reps, no borra las del destino', () => {
+    expect(prescriptionPatchFrom(exercise({}), exercise({ reps_scheme: '15,12,10' })).reps_scheme).toBe('15,12,10')
+  })
 })

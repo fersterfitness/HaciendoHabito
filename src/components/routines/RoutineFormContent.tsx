@@ -9,6 +9,7 @@ import { format, addDays } from 'date-fns'
 import { Copy, Check } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { applyBlueprintPayloadToRoutine, type RoutineBlueprintPayload } from '@/lib/routine/routineBlueprint'
+import { rebaseRoutineForStudent } from '@/lib/routine/rmLoads'
 import { copyStructureFromTemplate } from '@/lib/routine/copyRoutineStructure'
 import { syncWeekPhasesToCalendar } from '@/lib/macrocycle/macrocycleData'
 import { blueprintLibraryRoutineId, blueprintObjective, withBlueprintMeta } from '@/lib/routine/blueprintFolders'
@@ -298,6 +299,7 @@ export function RoutineFormContent({
             } else {
               await applyBlueprintPayloadToRoutine(result.id, row.payload as RoutineBlueprintPayload, { startDate: values.start_date })
             }
+            if (values.student_id) await rebaseRoutineForStudent(result.id, values.student_id)
             // Las fases de la preestablecida quedan marcadas en el calendario del alumno.
             if (values.student_id) await syncWeekPhasesToCalendar(result.id, values.student_id)
             toast.success('Rutina creada desde la variante preestablecida', { id: loadingId })
@@ -308,6 +310,7 @@ export function RoutineFormContent({
           const loadingId = toast.loading('Copiando estructura de rutina...')
           try {
             await copyStructureFromTemplate(templateRoutineId, result.id)
+            if (values.student_id) await rebaseRoutineForStudent(result.id, values.student_id, templateRoutineId)
             toast.success('Rutina creada con estructura copiada', { id: loadingId })
           } catch (error) {
             toast.error(error instanceof Error ? error.message : 'No se pudo copiar la estructura', { id: loadingId })

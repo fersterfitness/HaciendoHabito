@@ -1,3 +1,4 @@
+import { rebaseRoutineForStudent } from '@/lib/routine/rmLoads'
 import { supabase } from '@/lib/supabase'
 
 /** Lo mínimo de la rutina de origen que se copia a la nueva. */
@@ -94,7 +95,11 @@ export async function duplicateRoutine(source: DuplicableRoutine, ownerId: strin
       return { ...rest, day_id: newDayId }
     })
     .filter(Boolean)
-  if (exRows.length) await supabase.from('routine_exercises').insert(exRows)
+  if (exRows.length) {
+    const { error } = await supabase.from('routine_exercises').insert(exRows)
+    if (error) throw new Error(`No se pudieron copiar los ejercicios: ${error.message}`)
+    await rebaseRoutineForStudent(newRoutine.id as string, studentId, source.id)
+  }
 
   return newRoutine.id as string
 }

@@ -1,7 +1,7 @@
 import { controlSmClassName } from '@/lib/formControlClasses'
 import { useContext, useState } from 'react'
 import { Plus, Trash2, ChevronDown, ChevronRight, Copy, X, Link2, Unlink, ArrowUp, ArrowDown, Boxes, CopyPlus } from 'lucide-react'
-import { useDebounce } from '@/hooks/useDebounce'
+import { usePatchSaver } from '@/hooks/usePatchSaver'
 import { Button } from '@/components/ui/Button'
 import { Input, Textarea } from '@/components/ui/Input'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
@@ -56,7 +56,7 @@ export function DayCard({
   onAddExercise: () => void
   onPastePreset: () => void
   onReplaceExercise: (routineExerciseId: string) => void
-  onUpdateExercise: (exId: string, patch: Partial<RoutineExercise>) => void | Promise<void>
+  onUpdateExercise: (exId: string, patch: Partial<RoutineExercise>) => void | Promise<unknown>
   onApplyMethodWeekPlan: (sourceEx: RoutineExercise, method: TrainingMethod) => void | Promise<void>
   onApplyMethodWeekPlanAllDays: (sourceEx: RoutineExercise, method: TrainingMethod) => void | Promise<void>
   onCircuitNoteChange: (groupId: number, value: string) => void
@@ -77,7 +77,7 @@ export function DayCard({
   const [copyTargets, setCopyTargets]     = useState<Set<string>>(new Set())
   const [copyIncludeDayMeta, setCopyIncludeDayMeta] = useState(false)
 
-  const saveDay = useDebounce(onUpdateDay, 600)
+  const { save: saveDay, flush: flushDay } = usePatchSaver(onUpdateDay)
 
   // Freestanding (non-superset) exercises available for circuit selection
   const freeExercises = day.exercises.filter(e => !e.is_superset)
@@ -115,7 +115,7 @@ export function DayCard({
   const closedOn = dayLog?.status_date ? dayLog.status_date.slice(8, 10) + '/' + dayLog.status_date.slice(5, 7) : ''
 
   return (
-    <div className="bg-surface-elevated border border-surface-border rounded-xl overflow-hidden">
+    <div className="bg-surface-elevated border border-surface-border rounded-xl overflow-hidden" onBlur={flushDay}>
       <div className="hh-day-row flex items-center gap-2 px-3 py-2.5 cursor-pointer hover:bg-surface-card transition-colors" onClick={onToggle}>
         {IS_V2 ? (
           // v2: el día cerrado dice qué tiene adentro, sin abrirlo.
@@ -479,10 +479,10 @@ export function DayCard({
               </Button>
             </div>
             <p className="text-xs text-ink-secondary mb-3 leading-relaxed">
-              Se copian series, peso, descanso, RPE/RIR, aclaraciones de circuito y agrupación. Las{' '}
-              <strong className="text-ink-primary">reps por serie</strong> solo en ejercicios del grupo{' '}
-              <strong className="text-ink-primary">Multiarticulares</strong> (ej. peso muerto); en el resto las dejás en el
-              destino para completar a mano. Las <strong className="text-ink-primary">notas</strong> no se pisan.
+              Se copian series, <strong className="text-ink-primary">reps por serie</strong>, peso, descanso, RPE/RIR,
+              aclaraciones de circuito y agrupación, tal como están ahora en este día. Los kilos por porcentaje se
+              calculan con el <strong className="text-ink-primary">1RM de cada ejercicio</strong> de destino. Las{' '}
+              <strong className="text-ink-primary">notas</strong> no se pisan.
             </p>
             <label className="flex items-center gap-2 text-xs text-ink-secondary mb-3 cursor-pointer">
               <input
