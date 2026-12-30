@@ -124,7 +124,8 @@ type Drag = { id: string; mode: 'move' | 'start' | 'end'; x0: number; dx: number
 
 type Props = {
   open: boolean
-  onClose: () => void
+  /** Sin esto (dentro de la pantalla del alumno) no se muestra el botón de cerrar. */
+  onClose?: () => void
   studentId: string
   studentName: string
   /** Se llama tras mover/copiar/editar rutinas para refrescar la pantalla de origen. */
@@ -1196,7 +1197,7 @@ export function MacrocycleCalendarPanel({ open, onClose, studentId, studentName,
               </p>
             ) : null}
           </div>
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
             <div className="flex items-center rounded-xl border border-surface-border bg-surface-elevated/60">
               <Button variant="ghost" size="icon" type="button" onClick={() => setYear((y) => y - 1)} className="text-ink-muted" aria-label="Año anterior">
                 <ChevronLeft className="h-4 w-4" />
@@ -1235,14 +1236,11 @@ export function MacrocycleCalendarPanel({ open, onClose, studentId, studentName,
                 {docked ? 'Pantalla completa' : 'Al lado de la rutina'}
               </Button>
             ) : null}
-            <Button
-              variant="outline"
-              size="icon"
-              type="button"
-              onClick={onClose}
-              aria-label="Cerrar calendario">
-              <X className="h-5 w-5" />
-            </Button>
+            {onClose ? (
+              <Button variant="outline" size="icon" type="button" onClick={onClose} aria-label="Cerrar calendario">
+                <X className="h-5 w-5" />
+              </Button>
+            ) : null}
           </div>
         </div>
 
@@ -1925,8 +1923,8 @@ export function MacrocycleCalendarPanel({ open, onClose, studentId, studentName,
 }
 
 /** A pantalla completa (modal) o acoplado al costado de la rutina (pantalla dividida). */
-function DockOrFullscreen({ docked, onClose, className, children }: { docked: boolean; onClose: () => void; className?: string; children: ReactNode }) {
-  if (!docked) {
+function DockOrFullscreen({ docked, onClose, className, children }: { docked: boolean; onClose?: () => void; className?: string; children: ReactNode }) {
+  if (!docked && onClose) {
     return (
       <FullscreenPanel onClose={onClose} labelledBy="macro-title" className="max-w-[96rem]">
         {children}

@@ -44,7 +44,7 @@ export function RutinaTab({ ctx }: { ctx: DashCtx }) {
   return (
     <div className="grid min-w-0 gap-4">
       <Panel
-        title={routine.name}
+        title={`Cómo viene · ${routine.name}`}
         sub={[
           routine.objective?.trim(),
           routine.start_date ? `Inicio ${fmtDay(routine.start_date)}` : '',
@@ -54,9 +54,12 @@ export function RutinaTab({ ctx }: { ctx: DashCtx }) {
           .filter(Boolean)
           .join(' · ')}
         action={
-          <Button type="button" size="sm" variant="secondary" onClick={() => ctx.openRoutine(routine.id)}>
-            Abrir rutina
-          </Button>
+          // La actual ya tiene su «Abrir rutina» arriba.
+          routine.id === core.activeId ? undefined : (
+            <Button type="button" size="sm" variant="secondary" onClick={() => ctx.openRoutine(routine.id)}>
+              Abrir rutina
+            </Button>
+          )
         }
       >
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -74,9 +77,6 @@ export function RutinaTab({ ctx }: { ctx: DashCtx }) {
           <KpiTile label="Fase actual" value={<span className="text-lg">{phaseLabel(week?.phase)}</span>} hint={wk ? `Semana ${wk} de ${span.weeks.length}` : undefined} />
         </div>
       </Panel>
-
-      <PlannedVsReal ctx={ctx} week={wk} />
-      <Duration ctx={ctx} />
 
       <Panel title="Semanas y días" sub="Semana de la rutina con su fecha real; promedios de lo que cargó el alumno">
         <div className="overflow-x-auto">
@@ -151,7 +151,7 @@ export function RutinaTab({ ctx }: { ctx: DashCtx }) {
 }
 
 /** Por día de la semana en foco: RPE planificado promedio contra el esfuerzo que cargó el alumno. */
-function PlannedVsReal({ ctx, week }: { ctx: DashCtx; week: number | null }) {
+export function PlannedVsReal({ ctx, week }: { ctx: DashCtx; week: number | null }) {
   const { core } = ctx
   const rows = useMemo(() => {
     if (!ctx.detail || week == null || !ctx.focusRoutineId) return []
@@ -239,7 +239,7 @@ function PlannedVsReal({ ctx, week }: { ctx: DashCtx; week: number | null }) {
 }
 
 /** Duración del entrenamiento y carga interna (esfuerzo × minutos) por semana. */
-function Duration({ ctx }: { ctx: DashCtx }) {
+export function Duration({ ctx }: { ctx: DashCtx }) {
   const days = ctx.core.days.filter((d) => d.routineId === ctx.focusRoutineId && d.durationMin != null)
   const weeks = [...new Set(days.map((d) => d.week).filter((w): w is number => w != null))].sort((a, b) => a - b)
   const data = weeks.map((w) => {

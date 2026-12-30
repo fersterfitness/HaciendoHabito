@@ -25,11 +25,14 @@ export function ShareRoutineActionsV2({
   studentName,
   studentPhone,
   className,
+  showCopy = false,
 }: {
   studentId: string
   studentName: string
   studentPhone: string | null
   className?: string
+  /** «Copiar enlace» como botón a la vista (si no, está en el menú). */
+  showCopy?: boolean
 }) {
   const user = useAuthStore((s) => s.user)
   const [busy, setBusy] = useState<null | 'copy' | 'wa' | 'open' | 'coach' | 'new'>(null)
@@ -50,6 +53,13 @@ export function ShareRoutineActionsV2({
     }
     setBusy(null)
   }
+
+  const copyLink = () =>
+    void withLink('copy', async (url) => {
+      const ok = await copyWhatsAppMessage(url)
+      if (ok) toast.success('Link copiado')
+      else toast(url, { duration: 8000 })
+    })
 
   async function newLink() {
     if (!user) return
@@ -94,6 +104,11 @@ export function ShareRoutineActionsV2({
       >
         Ver como alumno
       </Button>
+      {showCopy ? (
+        <Button type="button" size="sm" variant="secondary" icon={<Copy className="h-3.5 w-3.5" />} loading={busy === 'copy'} onClick={copyLink}>
+          Copiar enlace
+        </Button>
+      ) : null}
       <ActionMenuV2
         label="Más opciones del link de la rutina"
         items={[
@@ -103,16 +118,7 @@ export function ShareRoutineActionsV2({
             icon: <ClipboardCheck />,
             onClick: () => void withLink('coach', (url) => void window.open(url, '_blank', 'noopener,noreferrer')),
           },
-          {
-            label: 'Copiar link',
-            icon: <Copy />,
-            onClick: () =>
-              void withLink('copy', async (url) => {
-                const ok = await copyWhatsAppMessage(url)
-                if (ok) toast.success('Link copiado')
-                else toast(url, { duration: 8000 })
-              }),
-          },
+          ...(showCopy ? [] : [{ label: 'Copiar link', icon: <Copy />, onClick: copyLink }]),
           'divider',
           { label: 'Link nuevo…', hint: 'El anterior deja de funcionar', icon: <RefreshCw />, onClick: () => setConfirmNew(true) },
         ]}

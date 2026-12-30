@@ -22,12 +22,14 @@ import { weekStatus } from '@/lib/studentDashboard/load'
 import { cn } from '@/lib/utils'
 import { focusWeekIndex, type DashCtx } from './dashContext'
 import { LightDot } from './dashUi'
+import { useMonthPayment } from './useMonthPayment'
 
 const LEVEL_LABEL: Record<string, string> = { inicial: 'Inicial', intermedio: 'Intermedio', avanzado: 'Avanzado' }
 
 /** Columna fija: ficha con semáforo, tareas con este alumno y alertas. */
-export function DashSidePanel({ ctx, onOpenProfile }: { ctx: DashCtx; onOpenProfile: () => void }) {
+export function DashSidePanel({ ctx }: { ctx: DashCtx }) {
   const { core, today } = ctx
+  const payment = useMonthPayment(core.student, core.pendingPayments)
   const [thresholds, setThresholds] = useState<TrafficThresholds>(loadThresholds)
   const [editing, setEditing] = useState(false)
 
@@ -102,7 +104,7 @@ export function DashSidePanel({ ctx, onOpenProfile }: { ctx: DashCtx; onOpenProf
             {active ? ` · ${core.plannedDays.get(`${active.id}:${weekNow?.index ?? 1}`)?.length ?? 0} días por semana` : ''}
           </div>
           <div>
-            Pago: {core.pendingPayments ? `${core.pendingPayments} pendiente${core.pendingPayments > 1 ? 's' : ''}` : 'al día'}
+            Pago: {payment.value}
             {cycle ? ` · Ciclo: ${cycle}` : ''}
           </div>
         </dl>
@@ -126,9 +128,6 @@ export function DashSidePanel({ ctx, onOpenProfile }: { ctx: DashCtx; onOpenProf
             />
           ) : null}
         </div>
-        <Button type="button" variant="secondary" size="sm" className="mt-3 w-full" onClick={onOpenProfile}>
-          Abrir la ficha completa
-        </Button>
       </section>
 
       <div className="order-3 min-w-0 lg:order-none">

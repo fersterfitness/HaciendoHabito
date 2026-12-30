@@ -7,7 +7,7 @@ import { copyWhatsAppMessage } from '@/lib/whatsapp'
 import { ensureRoutineShareToken, findRoutineShareToken, ROUTINE_SHARE_CHANGED, sharedRoutinePreviewUrl, sharedRoutineUrl } from '@/lib/routine/sharedRoutine'
 
 /** The student's stable public link stays visible above every tab in their profile. */
-export function StudentRoutineLinkCard({ studentId }: { studentId: string }) {
+export function StudentRoutineLinkCard({ studentId, hideUrl = false }: { studentId: string; /** Sin mostrar la dirección larga. */ hideUrl?: boolean }) {
   const ownerId = useAuthStore((s) => s.user?.id)
   const [token, setToken] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
@@ -64,7 +64,7 @@ export function StudentRoutineLinkCard({ studentId }: { studentId: string }) {
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface-elevated text-ink-primary"><Link2 className="h-5 w-5" aria-hidden /></span>
           <div className="min-w-0">
             <h2 className="text-sm font-semibold text-ink-primary">Rutina del alumno · enlace web</h2>
-            {url ? (
+            {url && !hideUrl ? (
               <a href={url} target="_blank" rel="noopener noreferrer" title="El mismo enlace, siempre actualizado. No vence por fecha; generar uno nuevo invalida el anterior." className="mt-0.5 block truncate text-xs text-ink-muted underline-offset-4 hover:text-ink-secondary hover:underline">{url}</a>
             ) : (
               <p className="mt-0.5 text-xs text-ink-muted">El mismo enlace, siempre actualizado. No vence por fecha.</p>

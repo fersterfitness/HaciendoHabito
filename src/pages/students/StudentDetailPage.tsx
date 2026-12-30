@@ -5,7 +5,7 @@ import { ActionMenuV2 } from '@/components/v2/ActionMenuV2'
 import { onTabListKeyDown } from '@/lib/tabKeyboard'
 import { useEffect, useState, useRef } from 'react'
 import type { ReactNode } from 'react'
-import { useParams } from 'react-router-dom'
+import { Navigate, useParams, useSearchParams } from 'react-router-dom'
 import { useAppNavigate } from '@/hooks/useAppNavigate'
 import { Pencil, Trash2, Dumbbell, FileText, FileDown, Plus, Mail, Phone, Calendar, X, StickyNote, Check, DollarSign, ClipboardList, Copy, MessageCircle, Tag, Maximize2, UserRound, UtensilsCrossed, TrendingUp, CalendarRange, ChevronRight, Ruler, CreditCard, BarChart3 } from 'lucide-react'
 import { mealPlanRepo } from '@/data/mealPlans'
@@ -43,6 +43,7 @@ import { StudentAppProgressPanel } from '@/components/students/StudentAppProgres
 import { MacrocycleCalendarPanel } from '@/components/routines/MacrocycleCalendarPanel'
 import { StudentVolumeMini } from '@/components/routines/volumeBody/StudentVolumeMini'
 import { canSeeTraining } from '@/config/navigation'
+import { parseStudentTab, studentHref, type StudentTab } from '@/lib/students/studentHref'
 import type { Student, Routine, StudentRmRecord, TrainerStudentMealPlan } from '@/types/database'
 import { devLog } from '@/lib/devLog'
 import { fetchAccessibleStudentById } from '@/lib/students/studentAccess'
@@ -52,7 +53,7 @@ import { PesoTab } from '@/pages/students/studentDetail/PesoTab'
 import { downloadTrainerStudentMealPlanPdf } from '@/lib/nutrition/downloadTrainerStudentMealPlanPdf'
 import toast from 'react-hot-toast'
 import { motion } from 'motion/react'
-import { type SeguimientoTab, type SheetTab, DETAIL_LEVEL_LABEL, intakeStatusPhrase, intakeRoutinePhrase, routineStatusPillClass, studentAccountStatusChipClass } from './studentDetail/studentDetailShared'
+import { type SeguimientoTab, type SheetTab, type StudentSection, DETAIL_LEVEL_LABEL, intakeStatusPhrase, intakeRoutinePhrase, routineStatusPillClass, studentAccountStatusChipClass } from './studentDetail/studentDetailShared'
 import { FuerzaTab } from './studentDetail/FuerzaTab'
 import { QuickPayModal } from './studentDetail/QuickPayModal'
 import { useWebPlanPrices } from '@/data/priceIncrease'
@@ -64,13 +65,23 @@ import { labelForSelectedWebPlanSlug } from '@/lib/selectedWebPlanLabel'
 /** Ficha completa del alumno: página dedicada o panel lateral desde la lista. */
 export interface StudentDetailViewProps {
   studentId: string
-  variant?: 'page' | 'panel'
+  /** `embedded`: solo el contenido de `section`, dentro de la pantalla única del alumno. */
+  variant?: 'page' | 'panel' | 'embedded'
+  section?: StudentSection
+  /** Semana en curso según las fechas, para cuando el alumno todavía no avisó ninguna desde su link. */
+  weekByDate?: number
   onClosePanel?: () => void
   /** Sincroniza lista / finanzas cuando cambian prefs en el panel lateral. */
   onStudentPatch?: (patch: Partial<Student> & { id: string }) => void
   /** Solapa con la que abre (por ejemplo desde los accesos directos del editor de rutinas). */
   initialTab?: SheetTab
 }
+
+/** Del panel lateral a la solapa equivalente de la pantalla única. */
+const PANEL_SOLAPA: Record<SheetTab, StudentTab> = { ficha: 'datos', rutina: 'rutina', nutricion: 'cuerpo', progreso: 'bienestar', seguimiento: 'bienestar', habitos: 'bienestar' }
+
+/** Qué bloque de la ficha arma cada solapa de la pantalla única del alumno. */
+const EMBEDDED_TAB: Record<StudentSection, SheetTab> = { rutina: 'rutina', bienestar: 'progreso', fuerza: 'seguimiento', cuerpo: 'nutricion', datos: 'ficha' }
 
 // ─── Ficha ─────────────────────────────────────────────────────────────────────
 const MAX_TRAINER_TAGS = 20
@@ -85,6 +96,8 @@ const contactLinkClassName = cn(
 export function StudentDetailView({
   studentId: id,
   variant = 'page',
+  section,
+  weekByDate,
   onClosePanel,
   onStudentPatch,
   initialTab,
@@ -102,7 +115,10 @@ export function StudentDetailView({
   const [loading,    setLoading]    = useState(true)
   const [showDelete, setShowDelete] = useState(false)
   const [deleting,   setDeleting]   = useState(false)
-  const [sheetTab,      setSheetTab]      = useState<SheetTab>(initialTab ?? 'ficha')
+  const embedded = variant === 'embedded' ? (section ?? 'datos') : null
+  const [pickedTab,     setSheetTab]      = useState<SheetTab>(initialTab ?? 'ficha')
+  // Embebida, la solapa la manda la pantalla del alumno.
+  const sheetTab: SheetTab = embedded ? EMBEDDED_TAB[embedded] : pickedTab
   const [seguimientoTab, setSeguimientoTab] = useState<SeguimientoTab>('peso')
 
   const [tags, setTags] = useState<string[]>([])
@@ -271,6 +287,8 @@ export function StudentDetailView({
   const showHabitsTab = canSeeTraining(profile?.role)
   const showRoutineTab = canSeeTraining(profile?.role)
   const [macroOpen, setMacroOpen] = useState(false)
+  /** Pantalla única: las rutinas anteriores arrancan plegadas. */
+  const [pastOpen, setPastOpen] = useState(false)
 
   function routineRowMenu(r: Routine) {
     return (
@@ -470,6 +488,7 @@ export function StudentDetailView({
     setTimeout(() => notesRef.current?.focus(), 50)
   }
 
+  if (loading && embedded) return <div className="flex justify-center py-10"><Spinner size="lg" /></div>
   if (loading) {
     return variant === 'page' ? (
       <div><Header title={entitySingularCapitalized} showBack /><div className="flex justify-center py-16"><Spinner size="lg" /></div></div>
@@ -489,7 +508,7 @@ export function StudentDetailView({
 
   const activeRoutine = routines.find((r) => r.status === 'activa' || r.status === 'por_vencer')
   /** v2: la cabecera del alumno queda arriba de las solapas, como tarjeta, con su estado. */
-  const v2Page = IS_V2 && variant === 'page'
+  const v2Page = IS_V2 && variant !== 'panel'
   /** Etiquetas de solapas principales (solo entrenadores/admins ven Nutrición con planes tipo Excel). */
   const sheetTabDefs: { key: SheetTab; label: string; short?: string; icon: ReactNode }[] = [
     { key: 'ficha', label: 'Información', short: 'Ficha', icon: <UserRound className="h-3.5 w-3.5 shrink-0" aria-hidden /> },
@@ -830,9 +849,63 @@ export function StudentDetailView({
     </div>
   ) : null
 
+  const planCard = id ? (
+    <StudentPlanCard
+      studentId={id}
+      refreshKey={planRefreshKey}
+      onRequestAssign={() => { setEditPlanAssignment(null); setAssignPlanOpen(true) }}
+      onRequestEdit={(a) => { setEditPlanAssignment(a); setAssignPlanOpen(true) }}
+    />
+  ) : null
+
+  const photosSection = (
+    <StudentProgressPhotosSection
+      studentId={student.id}
+      canManage={
+        !!(user &&
+          student.owner_id === user.id &&
+          profile &&
+          (profile.role === 'trainer' ||
+            profile.role === 'admin' ||
+            profile.role === 'nutritionist' ||
+            profile.role === 'psychologist'))
+      }
+    />
+  )
+
+  const pagosTab = (
+    <PagosTab
+      studentId={id!}
+      studentName={student.full_name}
+      monthlyFee={student.monthly_fee_amount}
+      onMonthlyFeeChange={(amount) => {
+        setStudent((s) => (s ? { ...s, monthly_fee_amount: amount } : s))
+        if (id) onStudentPatch?.({ id, monthly_fee_amount: amount })
+      }}
+      onRegisterPago={() => setShowPayModal(true)}
+      paymentDayFrom={student.payment_day_from ?? null}
+      paymentDayTo={student.payment_day_to ?? null}
+    />
+  )
+
+  const pesoTab = (
+    <PesoTab
+      studentId={id!}
+      targetWeightKg={student.target_weight_kg}
+      onTargetWeightKgChange={(kg) => {
+        setStudent((s) => (s ? { ...s, target_weight_kg: kg } : s))
+        if (id) onStudentPatch?.({ id, target_weight_kg: kg })
+      }}
+    />
+  )
+
+  const fuerzaTab = (
+    <FuerzaTab records={rmRecords} onAdd={addRmRecord} onDelete={deleteRmRecord} rmTestWeeks={rmTestWeeks} onRmTestRead={markRmTestRead} />
+  )
+
   return (
     <div className={cn(variant === 'panel' && 'flex h-full min-h-0 flex-col bg-surface-elevated/60 dark:bg-[rgb(var(--surface-base))]')}>
-      {variant === 'page' ? (
+      {embedded ? null : variant === 'page' ? (
         <Header title={student.full_name} showBack />
       ) : (
         <div className={cn('flex shrink-0 items-center justify-between gap-3 rounded-t-lg border-b border-surface-border/80 px-4 py-3.5', IS_V2 ? 'bg-surface-card' : 'bg-white/90')}>
@@ -854,7 +927,7 @@ export function StudentDetailView({
               size="icon"
               className="h-8 w-8"
               title="Abrir en página completa"
-              onClick={() => navigate(`/students/${id}`)}
+              onClick={() => navigate(IS_V2 && showRoutineTab ? studentHref(id, PANEL_SOLAPA[sheetTab]) : `/students/${id}`)}
             >
               <Maximize2 className="h-4 w-4" />
             </Button>
@@ -870,28 +943,29 @@ export function StudentDetailView({
       <div
         className={cn(
           'space-y-6',
-          variant === 'page'
+          embedded
+            ? ''
+            : variant === 'page'
             ? v2Page
               ? 'v2-own mx-auto w-full max-w-[74rem] px-4 py-6 lg:px-10 lg:py-8'
               : 'px-4 py-5 lg:px-6'
             : 'min-h-0 flex-1 overflow-y-auto px-4 py-5',
         )}
       >
-        {v2Page ? profileSection : null}
-        {/* Dashboard por alumno (etapa 1, prueba): pantalla nueva aparte; la ficha no cambia. */}
-        {v2Page && showRoutineTab && id ? (
+        {v2Page && (!embedded || embedded === 'datos') ? profileSection : null}
+        {v2Page && !embedded && showRoutineTab && id ? (
           <div className="flex justify-end">
             <Button type="button" size="sm" variant="secondary" icon={<BarChart3 className="h-3.5 w-3.5" />} onClick={() => navigate(`/students/${id}/dashboard`)}>
               Dashboard
             </Button>
           </div>
         ) : null}
-        {v2StatusCards}
+        {embedded ? null : v2StatusCards}
 
-        {showRoutineTab && id ? <StudentRoutineLinkCard key={id} studentId={id} /> : null}
+        {showRoutineTab && id && (!embedded || (embedded === 'rutina' && !activeRoutine)) ? <StudentRoutineLinkCard key={id} studentId={id} hideUrl={!!embedded} /> : null}
 
         {/* Solapas principales — tabs “raised” (full width) + sticky en panel */}
-        <div
+        {embedded ? null : <div
           className={cn(
             v2Page ? '-mx-4 overflow-x-auto px-4 scrollbar-hide lg:mx-0 lg:px-0' : '-mx-4 px-4',
             variant === 'page' && !v2Page && 'lg:-mx-6 lg:px-6',
@@ -961,7 +1035,7 @@ export function StudentDetailView({
               })}
             </div>
           </div>
-        </div>
+        </div>}
 
         {/* ── Información: datos completos del alumno ── */}
         {sheetTab === 'ficha' && (
@@ -973,18 +1047,8 @@ export function StudentDetailView({
         <FersterStudentIntakePanel student={student} />
         <PsychologistStudentIntakePanel student={student} />
 
-        <StudentProgressPhotosSection
-          studentId={student.id}
-          canManage={
-            !!(user &&
-              student.owner_id === user.id &&
-              profile &&
-              (profile.role === 'trainer' ||
-                profile.role === 'admin' ||
-                profile.role === 'nutritionist' ||
-                profile.role === 'psychologist'))
-          }
-        />
+        {embedded ? planCard : photosSection}
+        {embedded ? <div id="pagos" className="scroll-mt-32 rounded-2xl border border-surface-border bg-surface-card p-4 sm:p-5">{pagosTab}</div> : null}
 
             {/* Notas / observaciones: en la v2 van arriba, es lo que más se consulta. */}
             {v2Page ? null : notesSection}
@@ -1026,7 +1090,7 @@ export function StudentDetailView({
           // Progreso barra rutina activa
           const weekSt = activeRoutineWeek?.status
           const weekTotal = activeRoutineWeek?.totalWeeks ?? 0
-          const weekCurrent = weekSt?.finished || weekSt?.lastWeek ? weekTotal : weekSt?.weekNumber ?? 0
+          const weekCurrent = weekSt?.finished || weekSt?.lastWeek ? weekTotal : weekSt?.weekNumber ?? weekByDate ?? 0
           const routineProgressPct = weekTotal > 0 ? Math.min(100, (weekCurrent / weekTotal) * 100) : 0
 
           // Semanas de duración de una rutina
@@ -1054,14 +1118,6 @@ export function StudentDetailView({
             </button>
           )
           const notesPanel = id ? <StudentRoutineNotesPanel studentId={id} /> : null
-          const planCard = id ? (
-              <StudentPlanCard
-                studentId={id}
-                refreshKey={planRefreshKey}
-                onRequestAssign={() => { setEditPlanAssignment(null); setAssignPlanOpen(true) }}
-                onRequestEdit={(a) => { setEditPlanAssignment(a); setAssignPlanOpen(true) }}
-              />
-            ) : null
 
           /* v2 · Un solo historial (vencidas, pausadas y completadas), de la más nueva a la más vieja. Sin rutina
              activa, la que cubre la fecha de hoy se muestra arriba como «Actual». */
@@ -1078,14 +1134,31 @@ export function StudentDetailView({
           const pastRoutinesV2 = listedPast.length === 0 ? null : (
             <section>
               <div className="flex items-center justify-between gap-3 border-b border-surface-border/55 pb-3">
+                {embedded ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="-ml-3 text-sm font-semibold text-ink-primary"
+                    aria-expanded={pastOpen}
+                    icon={<ChevronRight className={cn('h-4 w-4 transition-transform', pastOpen && 'rotate-90')} aria-hidden />}
+                    onClick={() => setPastOpen((v) => !v)}
+                  >
+                    Rutinas anteriores <span className="font-normal tabular-nums text-ink-muted">{listedPast.length}</span>
+                  </Button>
+                ) : (
                 <h3 className="text-sm font-semibold text-ink-primary">
                   Rutinas anteriores <span className="ml-1 font-normal tabular-nums text-ink-muted">{listedPast.length}</span>
                 </h3>
-                <Button variant="ghost" size="sm" icon={<Plus className="h-3.5 w-3.5" />} className="!h-8 text-xs" onClick={() => navigate(`/routines?create=1&student=${id}`)}>
-                  Nueva
-                </Button>
+                )}
+                {/* Embebida, «Crear rutina» ya está al lado de la actual. */}
+                {embedded && activeRoutine ? null : (
+                  <Button variant="ghost" size="sm" icon={<Plus className="h-3.5 w-3.5" />} className="!h-8 text-xs" onClick={() => navigate(`/routines?create=1&student=${id}`)}>
+                    Nueva
+                  </Button>
+                )}
               </div>
-              <ul className="divide-y divide-surface-border/70">
+              <ul className="divide-y divide-surface-border/70" hidden={!!embedded && !pastOpen}>
                 {listedPast.map((r) => {
                   const weeks = routineWeeks(r)
                   return (
@@ -1120,7 +1193,7 @@ export function StudentDetailView({
           )
 
           return (
-          <div className={v2Page ? 'grid gap-8 xl:grid-cols-[minmax(0,1fr)_21rem] xl:items-start' : 'space-y-8'}>
+          <div className={embedded ? 'grid gap-4 2xl:grid-cols-[minmax(0,1fr)_21rem] 2xl:items-start' : v2Page ? 'grid gap-8 xl:grid-cols-[minmax(0,1fr)_21rem] xl:items-start' : 'space-y-8'}>
 
             {IS_V2 ? null : (
               <>
@@ -1168,7 +1241,7 @@ export function StudentDetailView({
                     )}
                   </div>
 
-                  <dl className="mt-4 grid grid-cols-3 gap-4 border-t border-surface-border/60 pt-4 ">
+                  <dl className={cn('mt-4 grid gap-4 border-t border-surface-border/60 pt-4', embedded ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-3')}>
                     <div>
                       <dt className="text-3xs font-semibold text-ink-muted ">Inicio</dt>
                       <dd className="mt-1 text-sm tabular-nums text-ink-secondary ">{formatDate(activeRoutine.start_date)}</dd>
@@ -1226,15 +1299,20 @@ export function StudentDetailView({
                     </div>
                   )}
 
-                  <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+                  <div className={cn('mt-4 gap-2 sm:flex sm:flex-row sm:flex-wrap', embedded ? 'grid grid-cols-2' : 'flex flex-col')}>
                     <Button
                       size="sm"
                       variant="gradientSecondary"
-                      className={IS_V2 ? undefined : 'sm:flex-1'}
+                      className={embedded ? 'col-span-2' : IS_V2 ? undefined : 'sm:flex-1'}
                       onClick={() => navigate(`/routines/${activeRoutine.id}`)}
                     >
                       Abrir rutina
                     </Button>
+                    {embedded ? (
+                      <Button variant="secondary" size="sm" icon={<Plus className="h-3.5 w-3.5" />} onClick={() => navigate(`/routines?create=1&student=${id}`)}>
+                        Crear rutina
+                      </Button>
+                    ) : null}
                     <Button
                       variant="secondary"
                       size="sm"
@@ -1257,14 +1335,15 @@ export function StudentDetailView({
                         studentId={id}
                         studentName={student.full_name}
                         studentPhone={student.phone ?? null}
-                        className="flex flex-wrap items-center gap-2 sm:ml-auto"
+                        showCopy={!!embedded}
+                        className={embedded ? 'contents' : 'flex flex-wrap items-center gap-2 sm:ml-auto'}
                       />
                     ) : null}
                   </div>
                 </div>
               </section>
               {/* v2 · Mapa muscular chico de la semana en curso */}
-              {IS_V2 && id ? (
+              {IS_V2 && id && !embedded ? (
                 <StudentVolumeMini
                   routineId={activeRoutine.id}
                   studentId={id}
@@ -1368,8 +1447,9 @@ export function StudentDetailView({
             {v2Page ? (
               <aside className="min-w-0 space-y-4 xl:sticky xl:top-20">
                 {notesPanel}
-                {macroEntry}
-                {planCard}
+                {/* En la pantalla única, el macrociclo tiene su solapa y el plan va en Datos. */}
+                {embedded ? null : macroEntry}
+                {embedded ? null : planCard}
               </aside>
             ) : IS_V2 ? (
               <>
@@ -1590,7 +1670,16 @@ export function StudentDetailView({
           </section>
         )}
 
-        {inProgreso && showHabitsTab ? (
+        {embedded === 'cuerpo' ? (
+          <>
+            {photosSection}
+            <div className="v2-card">{pesoTab}</div>
+          </>
+        ) : null}
+        {embedded === 'fuerza' ? <div className="v2-card">{fuerzaTab}</div> : null}
+        {embedded === 'bienestar' && student.gender === 'F' ? <div className="v2-card"><CicloTab studentId={id!} /></div> : null}
+
+        {inProgreso && showHabitsTab && !embedded ? (
           <SegmentedControl
             ariaLabel="Progreso"
             size="sm"
@@ -1606,7 +1695,7 @@ export function StudentDetailView({
         {inProgreso && progresoView === 'app' ? <StudentAppProgressPanel studentId={id!} /> : null}
 
         {/* ── Seguimiento (peso, fuerza, pagos, ciclo): submenú de Progreso ── */}
-        {inProgreso && progresoView === 'seguimiento' && (
+        {!embedded && inProgreso && progresoView === 'seguimiento' && (
           <div className="space-y-4">
             <div
               className={v2Page ? 'inline-flex gap-1.5' : '-mx-px flex border-b border-surface-border/60 '}
@@ -1645,48 +1734,18 @@ export function StudentDetailView({
             </div>
 
             <SheetWrapV2 on={v2Page} className="v2-card">
-            {seguimientoTab === 'pagos' && (
-              <PagosTab
-                studentId={id!}
-                studentName={student.full_name}
-                monthlyFee={student.monthly_fee_amount}
-                onMonthlyFeeChange={(amount) => {
-                  setStudent((s) => (s ? { ...s, monthly_fee_amount: amount } : s))
-                  if (id) onStudentPatch?.({ id, monthly_fee_amount: amount })
-                }}
-                onRegisterPago={() => setShowPayModal(true)}
-                paymentDayFrom={student.payment_day_from ?? null}
-                paymentDayTo={student.payment_day_to ?? null}
-              />
-            )}
+            {seguimientoTab === 'pagos' && pagosTab}
 
             {seguimientoTab === 'ciclo' && <CicloTab studentId={id!} />}
 
-            {seguimientoTab === 'peso' && (
-              <PesoTab
-                studentId={id!}
-                targetWeightKg={student.target_weight_kg}
-                onTargetWeightKgChange={(kg) => {
-                  setStudent((s) => (s ? { ...s, target_weight_kg: kg } : s))
-                  if (id) onStudentPatch?.({ id, target_weight_kg: kg })
-                }}
-              />
-            )}
+            {seguimientoTab === 'peso' && pesoTab}
 
-            {seguimientoTab === 'fuerza' && (
-              <FuerzaTab
-                records={rmRecords}
-                onAdd={addRmRecord}
-                onDelete={deleteRmRecord}
-                rmTestWeeks={rmTestWeeks}
-                onRmTestRead={markRmTestRead}
-              />
-            )}
+            {seguimientoTab === 'fuerza' && fuerzaTab}
             </SheetWrapV2>
           </div>
         )}
 
-        {id && showRoutineTab ? (
+        {id && showRoutineTab && !embedded ? (
           <MacrocycleCalendarPanel
             open={macroOpen}
             onClose={() => setMacroOpen(false)}
@@ -1761,9 +1820,13 @@ export function StudentDetailView({
   )
 }
 
-/** Ruta `/students/:id` — mismo contenido que el panel lateral. */
+/**
+ * Ruta `/students/:id`. Para el entrenador, el alumno tiene una sola pantalla: lleva a «Datos del alumno».
+ * La nutricionista, la psicóloga y la versión anterior siguen con la ficha de siempre.
+ */
 export function StudentDetailPage() {
   const { id } = useParams<{ id: string }>()
+  const [params] = useSearchParams()
   const role = useAuthStore((s) => s.profile?.role)
   const entitySingularCapitalized = role === 'nutritionist' ? 'Paciente' : 'Alumno'
   if (!id) {
@@ -1774,6 +1837,7 @@ export function StudentDetailPage() {
       </div>
     )
   }
+  if (IS_V2 && canSeeTraining(role)) return <Navigate to={studentHref(id, parseStudentTab(params.get('solapa') ?? 'datos'))} replace />
   return <StudentDetailView studentId={id} variant="page" />
 }
 

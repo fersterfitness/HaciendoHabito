@@ -56,7 +56,7 @@ export function BienestarTab({ ctx }: { ctx: DashCtx }) {
   const steps = mostCommon(ctx.cur.map((d) => d.stepsAvg))
 
   return (
-    <div className="grid min-w-0 gap-4">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
         {list.map((k) => (
           <KpiTile
@@ -89,7 +89,7 @@ export function BienestarTab({ ctx }: { ctx: DashCtx }) {
 
       <Habits ctx={ctx} />
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
         <PainZones ctx={ctx} />
         <Panel title="Ciclo y otros" sub={ctx.win?.label}>
           <ul className="space-y-1.5 text-xs text-ink-secondary">

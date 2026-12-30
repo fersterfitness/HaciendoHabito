@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { addDays, format, parseISO } from 'date-fns'
+import { ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { VolumeBodyMini } from '@/components/routines/volumeBody/VolumeBodyMap'
 import { bodySexOf } from '@/components/nutrition/body2d/zones'
@@ -7,10 +8,13 @@ import { weekStatus } from '@/lib/studentDashboard/load'
 import { fmt1, kpis, metricAverage, series, type MetricKey } from '@/lib/studentDashboard/metrics'
 import { buildTimeline, TIMELINE_LABEL } from '@/lib/studentDashboard/timeline'
 import { MUSCLE_IDS, VOLUME_MUSCLES } from '@/lib/volume/trainingVolume'
+import type { Light } from '@/lib/studentDashboard/trafficLight'
+import type { StudentTab } from '@/lib/students/studentHref'
 import { cn } from '@/lib/utils'
 import { focusWeekIndex, type DashCtx } from '../dashContext'
-import { Empty, KpiTile, MetricLines, Panel } from '../dashUi'
+import { Empty, KpiTile, LightDot, MetricLines, Panel } from '../dashUi'
 import { METRIC_COLOR } from '../dashColors'
+import { useMonthPayment } from '../useMonthPayment'
 
 const KEYS: MetricKey[] = ['sleep', 'energy', 'stress', 'soreness', 'effort']
 
@@ -18,6 +22,7 @@ export function ResumenTab({ ctx }: { ctx: DashCtx }) {
   const list = kpis(KEYS, ctx.cur, ctx.prev)
   return (
     <div className="grid min-w-0 gap-4">
+      <Shortcuts ctx={ctx} />
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
         {list.map((k) => (
           <KpiTile key={k.key} kpi={k} />
@@ -28,6 +33,37 @@ export function ResumenTab({ ctx }: { ctx: DashCtx }) {
         <WeekBody ctx={ctx} />
         <PreviousRoutineCompare ctx={ctx} />
       </div>
+    </div>
+  )
+}
+
+/** Lo que más se busca al entrar: pago, rutina y macrociclo. Solo lectura; cada uno lleva a su solapa. */
+function Shortcuts({ ctx }: { ctx: DashCtx }) {
+  const { core, today } = ctx
+  const payment = useMonthPayment(core.student, core.pendingPayments)
+  const active = core.spans.find((s) => s.id === core.activeId)
+  const week = active?.weeks.find((w) => w.start && w.end && w.start <= today && today <= w.end)
+  const chips: { tab: StudentTab; label: string; value: string; light?: Light }[] = [
+    {
+      tab: 'datos',
+      label: 'Pago',
+      value: payment.value,
+      light: payment.light,
+    },
+    { tab: 'rutina', label: 'Rutina', value: active ? (week ? `semana ${week.index} de ${active.weeks.length}` : active.name) : 'sin rutina activa', light: active ? undefined : 'yellow' },
+    { tab: 'calendario', label: 'Calendario', value: 'macrociclo del año' },
+    { tab: 'cierre', label: 'Notas y cierre', value: 'para la próxima rutina' },
+  ]
+  return (
+    <div className="-mx-4 flex gap-2 overflow-x-auto px-4 scrollbar-hide lg:mx-0 lg:flex-wrap lg:px-0">
+      {chips.map((c) => (
+        <Button key={c.tab} type="button" variant="secondary" size="sm" className="shrink-0 rounded-full" onClick={() => ctx.goTo(c.tab)}>
+          {c.light ? <LightDot light={c.light} /> : null}
+          <span className="text-ink-muted">{c.label}</span>
+          {c.value}
+          <ChevronRight className="h-3.5 w-3.5 text-ink-muted" aria-hidden />
+        </Button>
+      ))}
     </div>
   )
 }

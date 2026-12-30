@@ -43,6 +43,13 @@ describe('computeListLights', () => {
     expect(m.get('a')!.light).toBe('green')
     expect(m.get('b')!.light).toBe('gray')
   })
+  it('da la semana en curso y los días sin cargar', () => {
+    const m = computeListLights(base, DEFAULT_THRESHOLDS)
+    expect(m.get('a')).toMatchObject({ week: { index: 2, total: 2 }, idleDays: 1, lastWeek: { planned: 3, done: 3 } })
+    expect(m.get('b')).toMatchObject({ week: null, idleDays: null, lastWeek: null })
+    // Terminada la rutina ya no hay semana en curso.
+    expect(computeListLights({ ...base, today: '2026-12-15' }, DEFAULT_THRESHOLDS).get('a')!.week).toBeNull()
+  })
   it('usa la última semana terminada para el cumplimiento y suma el pago pendiente', () => {
     const logs = base.logs.filter((l) => !['d4', 'd5', 'd6'].includes(l.routine_day_id))
     // 2 de 3 en S2 (67 %) no baja del 66 %: solo el pago, amarillo.

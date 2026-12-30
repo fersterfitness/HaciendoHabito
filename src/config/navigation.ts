@@ -312,7 +312,7 @@ export function getMobileNavV2(role: AppRole | undefined): { primary: NavItem[];
   const { main, more } = getNavV2(role)
   const primary =
     role === 'trainer' || role === 'admin'
-      ? [NAV_HOME, V2_STUDENTS, V2_FEEDBACK]
+      ? [NAV_HOME, NAV_APPOINTMENTS, V2_STUDENTS, ...NAV_FINANCE]
       : role === 'nutritionist'
         ? main.slice(0, 4)
         : getMobileNavPrimaryItems(role)
@@ -370,7 +370,7 @@ export type QuickAction = {
   icon: LucideIcon
 }
 
-/** Accesos del «+» de la barra inferior (celu). Vacío = el rol no tiene botón «+». */
+/** Accesos rápidos del celu: en la v1 salen del «+» de la barra; en la v2, arriba de todo en «Más». */
 export function getMobileQuickActions(role: AppRole | undefined): QuickAction[] {
   if (role !== 'trainer' && role !== 'admin') return []
   return [

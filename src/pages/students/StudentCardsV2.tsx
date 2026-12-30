@@ -3,57 +3,15 @@ import { StudentAvatar } from '@/components/students/StudentAvatar'
 import { Button } from '@/components/ui/Button'
 import { weekStatusOrEmpty } from '@/lib/checkIn/routineWeekProgress'
 import type { LatestWeekStatus } from '@/lib/checkIn/latestWeekStatus'
-import { effectivePaymentStatus } from '@/lib/studentPlanAssignments'
-import { upcomingPaymentLabel, type StudentPaymentRow } from '@/lib/finance/studentPayments'
-import { TONE_TINT, type Tone } from '@/components/v2/ui'
+import type { StudentPaymentRow } from '@/lib/finance/studentPayments'
+import { TONE_TINT } from '@/components/v2/ui'
 import { cn } from '@/lib/utils'
 import type { Student, StudentPlanAssignment } from '@/types/database'
 import { LIGHT_LABEL, type TrafficResult } from '@/lib/studentDashboard/trafficLight'
 import { LightDot } from './dashboard/dashUi'
-
-/** `tone` solo cuando hay algo para resolver; lo normal va sin color para que lo urgente se vea. */
-type Tile = { tone: Tone | null; value: string; hint: string }
+import { planTile, routineTile, STATUS_LABEL } from './studentTiles'
 
 const NEUTRAL = 'bg-surface-elevated/60'
-
-/** Cómo viene la rutina: en qué semana está (según su último feedback) o si no tiene. */
-function routineTile(hasRoutine: boolean, totalWeeks: number, w: LatestWeekStatus): Tile {
-  if (!hasRoutine) return { tone: null, value: '—', hint: 'Sin rutina activa' }
-  if (w.finished) return { tone: 'rose', value: 'Mes cerrado', hint: 'Armale la que sigue' }
-  if (w.lastWeek) return { tone: 'butter', value: 'Última semana', hint: totalWeeks ? `de ${totalWeeks}` : 'de su rutina' }
-  if (w.weekNumber && totalWeeks) return { tone: null, value: `Semana ${w.weekNumber}`, hint: `de ${totalWeeks}` }
-  return { tone: null, value: totalWeeks ? `${totalWeeks} semanas` : 'Con rutina', hint: 'Todavía sin feedback' }
-}
-
-/**
- * Feedback nov24 (2): el pago sale de Finanzas (lo mismo que muestra el tablero de cobros). El estado del plan
- * asignado no se entera de los cobros y dejaba «Pago pendiente» a quien ya pagó.
- */
-function financeTile(r: StudentPaymentRow, hint: string): Tile {
-  if (r.gifted || r.state === 'sin_cargo') return { tone: null, value: 'Bonificado', hint }
-  if (r.state === 'pagado') return { tone: null, value: 'Pagó el mes', hint }
-  if (r.state === 'vencido') return { tone: 'rose', value: 'Pago vencido', hint }
-  if (r.state === 'falta') return { tone: 'butter', value: 'Falta pagar', hint }
-  if (r.state === 'parcial') return { tone: 'butter', value: 'Pago parcial', hint }
-  if (r.timing === 'hoy') return { tone: 'butter', value: 'Paga hoy', hint }
-  return { tone: null, value: upcomingPaymentLabel(r), hint }
-}
-
-/** Plan contratado y cómo viene el pago. */
-function planTile(plan: StudentPlanAssignment | undefined, payment?: StudentPaymentRow): Tile {
-  if (payment && (payment.dueDay != null || payment.paidCount > 0 || payment.gifted)) {
-    return financeTile(payment, plan?.plan_name_snapshot ?? 'Cuota mensual')
-  }
-  if (!plan) return { tone: null, value: '—', hint: 'Sin plan' }
-  const status = effectivePaymentStatus(plan)
-  const name = plan.plan_name_snapshot
-  if (status === 'overdue') return { tone: 'rose', value: 'Pago vencido', hint: name }
-  if (status === 'pending') return { tone: 'butter', value: 'Pago pendiente', hint: name }
-  if (status === 'cancelled') return { tone: null, value: 'Cancelado', hint: name }
-  return { tone: null, value: 'Al día', hint: name }
-}
-
-const STATUS_LABEL: Record<string, string> = { activo: 'Activo', inactivo: 'Inactivo', pausado: 'En pausa', suspendido: 'Suspendido' }
 
 /** v2 · Alumnos en tarjetas: quién es, en qué semana de la rutina está y cómo viene su pago. */
 export function StudentCardsV2({

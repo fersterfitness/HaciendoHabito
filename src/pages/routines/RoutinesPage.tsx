@@ -393,7 +393,7 @@ export function RoutinesPage() {
     if (IS_V2) {
       // v2: no hay listado detrás; se vuelve a la ficha del alumno (o a Alumnos).
       const sid = searchParams.get('student')
-      navigate(sid ? `/students/${sid}` : '/students', { replace: true })
+      navigate(sid ? `/students/${sid}?solapa=rutina` : '/students', { replace: true })
       return
     }
     setSearchParams(

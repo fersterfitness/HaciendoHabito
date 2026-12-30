@@ -89,13 +89,16 @@ export function TopBarV2({
       </nav>
       <div className="flex shrink-0 items-center gap-1.5">
         {actions}
-        <RoundIconButton label="Buscar (Ctrl+K)" onClick={() => openGlobalSearch()} className="lg:hidden">
-          <Search className="h-[18px] w-[18px]" strokeWidth={1.75} />
-        </RoundIconButton>
-        <RoundIconButton label={unread > 0 ? `Notificaciones, ${unread} sin leer` : 'Notificaciones'} onClick={() => navigate('/notifications')} className="lg:hidden">
-          <Bell className="h-[18px] w-[18px]" strokeWidth={1.75} />
-          {unread > 0 ? <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-pastel-rose-accent ring-2 ring-surface-base" /> : null}
-        </RoundIconButton>
+        {/* En la compu, buscar y notificaciones están en el menú. Se ocultan desde afuera: `hh-hit` fija su propio display. */}
+        <span className="contents lg:hidden">
+          <RoundIconButton label="Buscar (Ctrl+K)" onClick={() => openGlobalSearch()}>
+            <Search className="h-[18px] w-[18px]" strokeWidth={1.75} />
+          </RoundIconButton>
+          <RoundIconButton label={unread > 0 ? `Notificaciones, ${unread} sin leer` : 'Notificaciones'} onClick={() => navigate('/notifications')}>
+            <Bell className="h-[18px] w-[18px]" strokeWidth={1.75} />
+            {unread > 0 ? <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-pastel-rose-accent ring-2 ring-surface-base" /> : null}
+          </RoundIconButton>
+        </span>
       </div>
     </header>
   )

@@ -5,6 +5,9 @@ export type SeguimientoTab = 'peso' | 'fuerza' | 'pagos' | 'ciclo'
 /** Solapas principales de la ficha / panel lateral. */
 export type SheetTab = 'ficha' | 'rutina' | 'nutricion' | 'seguimiento' | 'progreso' | 'habitos'
 
+/** Parte de la ficha que se muestra dentro de una solapa de la pantalla del alumno (variante `embedded`). */
+export type StudentSection = 'rutina' | 'bienestar' | 'fuerza' | 'cuerpo' | 'datos'
+
 export const DETAIL_LEVEL_LABEL: Record<string, string> = {
   inicial: 'Inicial',
   intermedio: 'Intermedio',

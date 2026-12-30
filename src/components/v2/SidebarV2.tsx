@@ -6,6 +6,7 @@ import { flushSync } from 'react-dom'
 import toast from 'react-hot-toast'
 import {
   Bell,
+  ChevronDown,
   ChevronsUpDown,
   LogOut,
   Moon,
@@ -18,6 +19,7 @@ import {
 } from 'lucide-react'
 import { useUnreadNotificationCount } from '@/hooks/useUnreadNotificationCount'
 import { AvatarOrInitials } from '@/components/account/AvatarOrInitials'
+import { Button } from '@/components/ui/Button'
 import { Popover } from '@/components/ui/Popover'
 import { getNavV2, isNavPathActive, type NavItem } from '@/config/navigation'
 import { useTheme } from '@/contexts/ThemeContext'
@@ -41,6 +43,7 @@ const ROLE_LABEL: Partial<Record<AppRole, string>> = {
 }
 
 const COLLAPSE_KEY = 'hh-v2-sidebar-collapsed'
+const MORE_KEY = 'hh-v2-sidebar-more'
 
 /**
  * Cambia el tema con un revelado circular que sale del botón (View Transitions). Donde el
@@ -83,21 +86,20 @@ function ActivePill({ id, rounded = 'rounded-lg' }: { id: string; rounded?: stri
     <motion.span
       layoutId={reduce ? undefined : id}
       aria-hidden
-      className={cn('v2-nav-pill absolute inset-0 -z-10', rounded)}
+      className={cn('v2-nav-pill v2-nav-active absolute inset-0 -z-10', rounded)}
       transition={{ type: 'spring', stiffness: 520, damping: 40, mass: 0.7 }}
     />
   )
 }
 
 /**
- * Marca del menú lateral: el dibujo del logo en blanco y negro (se invierte solo en modo oscuro).
- * El naranja del proyecto queda para el ícono de la app y el login; acá rompía la paleta neutra del menú.
+ * Marca del menú lateral: naranja para el entrenador (`ui-pro`), en blanco y negro para el resto.
  */
 function BrandMarkV2({ className = 'h-7 w-7' }: { className?: string }) {
   return (
     <svg viewBox="113 188 374 380" className={cn('shrink-0', className)} aria-hidden>
-      <rect x="113" y="188" width="374" height="380" rx="84" className="fill-ink-primary" />
-      <path d="M188 325 262 248V368H300L188 498Z M412 248V425L340 498V368H300Z" className="fill-surface-base" />
+      <rect x="113" y="188" width="374" height="380" rx="84" className="v2-brand-bg fill-ink-primary" />
+      <path d="M188 325 262 248V368H300L188 498Z M412 248V425L340 498V368H300Z" className="v2-brand-glyph fill-surface-base" />
     </svg>
   )
 }
@@ -107,7 +109,7 @@ function CountBadge({ count }: { count: NavCount }) {
   return (
     <span
       className={cn(
-        'ml-auto shrink-0 rounded-md px-1.5 text-2xs font-medium leading-[18px] tabular-nums',
+        'v2-count ml-auto shrink-0 rounded-md px-1.5 text-2xs font-medium leading-[18px] tabular-nums',
         count.tone === 'accent'
           ? 'bg-ink-primary text-surface-base dark:bg-status-ok dark:text-[rgb(36_53_11)]'
           : count.tone === 'alert'
@@ -132,7 +134,7 @@ function NavRow({ item, active, count }: { item: NavItem; active: boolean; count
       onMouseEnter={() => prefetchRouteChunkByHref(item.href)}
     >
       {active ? <ActivePill id="v2-nav-pill" /> : null}
-      <Icon className={cn('h-4 w-4 shrink-0', active ? 'text-ink-primary' : 'text-ink-muted group-hover:text-ink-secondary')} strokeWidth={1.6} />
+      <Icon className={cn('v2-nav-icon h-4 w-4 shrink-0', active ? 'text-ink-primary' : 'text-ink-muted group-hover:text-ink-secondary')} strokeWidth={1.6} />
       <span className="truncate">{item.label}</span>
       {count ? <CountBadge count={count} /> : null}
     </NavLink>
@@ -160,6 +162,22 @@ export function SidebarV2() {
     }
   })
   const nav = getNavV2(role)
+  const [moreOpen, setMoreOpen] = useState(() => {
+    try {
+      return localStorage.getItem(MORE_KEY) !== '0'
+    } catch {
+      return true
+    }
+  })
+  useEffect(() => {
+    try {
+      localStorage.setItem(MORE_KEY, moreOpen ? '1' : '0')
+    } catch {
+      /* sin almacenamiento: queda en memoria */
+    }
+  }, [moreOpen])
+  // Plegado, igual se abre si la pantalla actual está adentro: el activo no puede quedar escondido.
+  const showMore = moreOpen || nav.more.some((item) => isNavPathActive(pathname, item))
   const unread = useUnreadNotificationCount()
   const counts = useNavCounts((st) => st.counts)
 
@@ -271,9 +289,9 @@ export function SidebarV2() {
               onMouseEnter={() => prefetchRouteChunkByHref(item.href)}
             >
               {active ? <ActivePill id="v2-rail-pill" rounded="rounded-xl" /> : null}
-              <Icon className="h-[17px] w-[17px]" strokeWidth={1.6} />
+              <Icon className="v2-nav-icon h-[17px] w-[17px]" strokeWidth={1.6} />
               {count ? (
-                <span className={cn('absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full', count.tone === 'alert' ? 'bg-status-expired' : count.tone === 'accent' ? 'bg-ink-primary dark:bg-status-ok' : 'bg-ink-muted')} aria-hidden />
+                <span className={cn('v2-count-dot absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full', count.tone === 'alert' ? 'bg-status-expired' : count.tone === 'accent' ? 'bg-ink-primary dark:bg-status-ok' : 'bg-ink-muted')} aria-hidden />
               ) : null}
             </NavLink>
           )
@@ -319,10 +337,22 @@ export function SidebarV2() {
         ))}
         {nav.more.length ? (
           <>
-            <p className="mb-1 mt-4 px-2.5 text-2xs font-medium text-ink-muted">Más</p>
-            {nav.more.map((item) => (
-              <NavRow key={`${item.href}-${item.label}`} item={item} active={isNavPathActive(pathname, item)} count={counts[item.href]} />
-            ))}
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setMoreOpen((v) => !v)}
+              aria-expanded={showMore}
+              className="mb-1 mt-3 h-7 w-full shrink-0 justify-between border-t border-surface-border px-2.5 text-2xs text-ink-muted"
+            >
+              Más
+              <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', !showMore && '-rotate-90')} aria-hidden />
+            </Button>
+            {showMore
+              ? nav.more.map((item) => (
+                  <NavRow key={`${item.href}-${item.label}`} item={item} active={isNavPathActive(pathname, item)} count={counts[item.href]} />
+                ))
+              : null}
           </>
         ) : null}
       </nav>
@@ -332,7 +362,7 @@ export function SidebarV2() {
           <button
             {...t}
             type="button"
-            className={cn('flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left transition-colors', NAV_HOVER)}
+            className={cn('v2-account flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left transition-colors', NAV_HOVER)}
             title="Cuenta"
           >
             <span className="relative shrink-0">

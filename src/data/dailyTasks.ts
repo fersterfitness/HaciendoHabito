@@ -185,12 +185,19 @@ export function useDailyMissions(ownerId: string | undefined, defs: MissionDef[]
     [rows, doneToday],
   )
 
+  /** Tildadas desde el lunes, la última primero (columna «Hechas esta semana»). */
+  const completedThisWeek = useMemo(() => {
+    const monday = addDays(today, -((today.getDay() + 6) % 7))
+    return rows.filter((r) => r.completed_at && new Date(r.completed_at) >= monday).sort((a, b) => b.completed_at!.localeCompare(a.completed_at!))
+  }, [rows, today])
+
   return {
     ready: !ownerId || !q.isPending,
     persistent,
     stateOf,
     orphans,
     completedToday,
+    completedThisWeek,
     complete: (def: MissionDef | DailyTaskRow) => setDone.mutate({ def, done: true }),
     undo: (def: MissionDef | DailyTaskRow) => setDone.mutate({ def, done: false }),
   }

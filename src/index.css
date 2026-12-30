@@ -1044,6 +1044,112 @@ html.ui-v2.dark {
   --status-expired: 226 84 108;
 }
 
+/*
+ * ── v2 · app del entrenador: negro y naranja ──
+ * `ui-pro` la pone AppLayoutV2 solo para entrenador y administración; la nutricionista, la web pública y la
+ * página del alumno siguen con sus colores. El naranja es el único acento (activo, contadores, solapa,
+ * día elegido, botón principal y foco). Verde, amarillo y rojo quedan para el semáforo y los vencidos.
+ */
+html.ui-v2 {
+  /* Texto sobre el color de marca (sin `ui-pro` la marca es negra o blanca). */
+  --brand-contrast: 255 255 255;
+}
+html.ui-v2.dark {
+  --brand-contrast: 17 17 17;
+}
+html.ui-v2.ui-pro {
+  /* En claro, un naranja más oscuro: #ff6a00 sobre blanco no llega al contraste AA. */
+  --brand-primary: 185 60 10;
+  --brand-hover: 154 48 8;
+  --brand-secondary: 185 60 10;
+  --brand-tertiary: 185 60 10;
+  --brand-warm: 253 238 228;
+  --status-ok: 34 165 90;
+  --status-ok-ink: 21 115 60;
+  --status-progress: 21 115 60;
+  --chart-ok: 34 165 90;
+  --chart-ok-ink: 21 115 60;
+  --pastel-mint: 221 243 229;
+  --pastel-mint-ink: 21 100 54;
+  --pastel-mint-accent: 34 165 90;
+  --tw-emerald-400: 74 200 124;
+  --tw-emerald-500: 34 165 90;
+  --tw-emerald-600: 21 128 66;
+  --tw-emerald-700: 21 115 60;
+  --tw-green-400: 74 200 124;
+  --tw-green-500: 34 165 90;
+  --tw-green-600: 21 128 66;
+  --tw-green-700: 21 115 60;
+}
+html.ui-v2.ui-pro.dark {
+  --brand-primary: 255 106 0;
+  --brand-hover: 255 133 51;
+  --brand-secondary: 255 106 0;
+  --brand-tertiary: 255 106 0;
+  --brand-warm: 48 30 18;
+  --v2-canvas: 7 7 9;
+  --v2-sidebar-active: 38 38 44;
+  --v2-sidebar-panel: 14 14 17;
+  --surface-base: 11 11 13;
+  --surface-card: 22 22 26;
+  --surface-panel: 28 28 33;
+  --surface-elevated: 38 38 44;
+  --surface-input: 28 28 33;
+  --surface-border: 46 46 53;
+  --surface-input-border: 70 70 79;
+  --ink-primary: 246 244 240;
+  --ink-secondary: 204 202 198;
+  --ink-muted: 156 155 160;
+  --status-ok: 52 199 110;
+  --status-ok-ink: 104 222 150;
+  --status-progress: 104 222 150;
+  --chart-ok: 52 199 110;
+  --chart-ok-ink: 104 222 150;
+  --pastel-mint: 104 222 150;
+  --pastel-mint-ink: 17 17 17;
+  --pastel-mint-accent: 104 222 150;
+  --tw-emerald-400: 104 222 150;
+  --tw-emerald-500: 52 199 110;
+  --tw-emerald-600: 52 199 110;
+  --tw-emerald-700: 134 232 172;
+  --tw-green-400: 104 222 150;
+  --tw-green-500: 52 199 110;
+  --tw-green-600: 52 199 110;
+  --tw-green-700: 134 232 172;
+}
+/* Pastillas y solapas elegidas. `sm` es un filtro secundario: tinte, para no competir con las solapas. */
+html.ui-v2.ui-pro .v2-tab-on {
+  background-color: rgb(var(--brand-primary));
+  color: rgb(var(--brand-contrast));
+}
+html.ui-v2.ui-pro .v2-tab-on-sm {
+  background-color: rgb(var(--brand-primary) / 0.14);
+  color: rgb(var(--brand-primary));
+}
+/* Contadores del menú. */
+html.ui-v2.ui-pro .v2-count {
+  background-color: rgb(var(--brand-primary));
+  color: rgb(var(--brand-contrast));
+}
+html.ui-v2.ui-pro .v2-count-dot {
+  background-color: rgb(var(--brand-primary));
+}
+html.ui-v2.ui-pro .v2-brand-bg {
+  fill: rgb(var(--brand-primary));
+}
+html.ui-v2.ui-pro .v2-brand-glyph {
+  fill: rgb(var(--brand-contrast));
+}
+html.ui-v2.ui-pro .v2-account {
+  border: 1px solid rgb(var(--surface-border));
+  background-color: rgb(var(--surface-card));
+}
+/* Foco con teclado: naranja pleno en cualquier control. */
+html.ui-v2.ui-pro :focus-visible {
+  --tw-ring-color: rgb(var(--brand-primary));
+  outline-color: rgb(var(--brand-primary));
+}
+
 /* Barra de listados: botones grises, chips de filtro grises. */
 html.ui-v2 .hh-dir-btn {
   height: 2.25rem;
@@ -1304,6 +1410,18 @@ html.ui-v2 .v2-nav-pill {
 }
 html.ui-v2.dark .v2-nav-pill {
   box-shadow: 0 0 0 1px rgb(255 255 255 / 0.09), 0 1px 2px rgb(0 0 0 / 0.4);
+}
+/* Entrenador: ítem activo en naranja suave con borde al costado (en el celu, sin borde). */
+html.ui-v2.ui-pro .v2-nav-active {
+  background-color: rgb(var(--brand-primary) / 0.14);
+  box-shadow: none;
+}
+html.ui-v2.ui-pro aside .v2-nav-active {
+  box-shadow: inset 3px 0 0 rgb(var(--brand-primary));
+}
+html.ui-v2.ui-pro .v2-nav-on,
+html.ui-v2.ui-pro [aria-current='page'] .v2-nav-icon {
+  color: rgb(var(--brand-primary));
 }
 
 /*

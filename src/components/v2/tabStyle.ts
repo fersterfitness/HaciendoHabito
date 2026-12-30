@@ -12,7 +12,7 @@ export function v2TabClass(active: boolean, size: 'sm' | 'md' = 'md') {
     'inline-flex shrink-0 select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-[0.625rem] font-medium transition-colors',
     appFocusRingClassName,
     size === 'sm' ? 'h-7 px-3 text-[12.5px]' : 'h-8 px-3.5 text-[13px]',
-    active ? 'bg-ink-primary text-surface-base' : 'bg-surface-elevated text-ink-secondary hover:text-ink-primary',
+    active ? cn('bg-ink-primary text-surface-base', size === 'sm' ? 'v2-tab-on-sm' : 'v2-tab-on') : 'bg-surface-elevated text-ink-secondary hover:text-ink-primary',
   )
 }
 

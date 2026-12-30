@@ -1,6 +1,7 @@
 import { supabase } from '@/lib/supabase'
 import { fetchAllPages } from '@/lib/routine/trainingMonitor'
-import { toDailyMetrics, type RawDayLog } from './metrics'
+import { differenceInCalendarDays, parseISO } from 'date-fns'
+import { hasData, toDailyMetrics, type RawDayLog } from './metrics'
 import { trafficLight, type TrafficResult, type TrafficThresholds } from './trafficLight'
 
 /**
@@ -36,10 +37,20 @@ export interface ListLightsInput {
   today: string
 }
 
-export function computeListLights(input: ListLightsInput, t: TrafficThresholds): Map<string, TrafficResult> {
+/** Semáforo más los números que se leen en la lista. */
+export interface ListLight extends TrafficResult {
+  /** Días desde el último registro (o desde que arrancó la rutina). `null` sin rutina activa o si todavía no empezó. */
+  idleDays: number | null
+  /** Última semana terminada de la rutina activa: días hechos sobre planificados. */
+  lastWeek: { planned: number; done: number } | null
+  /** Semana en curso según las fechas de la rutina (la misma que muestra la pantalla del alumno). */
+  week: { index: number; total: number } | null
+}
+
+export function computeListLights(input: ListLightsInput, t: TrafficThresholds): Map<string, ListLight> {
   const routineOf = new Map<string, ListRoutine>()
   for (const r of input.routines) if (!routineOf.has(r.student_id)) routineOf.set(r.student_id, r)
-  const out = new Map<string, TrafficResult>()
+  const out = new Map<string, ListLight>()
   for (const sid of input.studentIds) {
     const r = routineOf.get(sid)
     const blocks = r ? input.blocks.filter((b) => b.routine_id === r.id).sort((a, b) => a.sort_order - b.sort_order) : []
@@ -54,9 +65,16 @@ export function computeListLights(input: ListLightsInput, t: TrafficThresholds):
     const finished = blocks.map((b, i) => ({ b, index: i + 1 })).filter((x) => x.b.end_date && x.b.end_date < input.today).pop()
     const planned = finished ? input.days.filter((d) => d.block_id === finished.b.id).length : 0
     const done = finished ? days.filter((d) => d.week === finished.index && d.status === 'done').length : 0
-    out.set(
-      sid,
-      trafficLight(
+    const logged = days.filter(hasData)
+    const since = r ? (logged[logged.length - 1]?.date ?? r.start_date) : null
+    const idleDays = since && since <= input.today ? differenceInCalendarDays(parseISO(input.today), parseISO(since)) : null
+    const lastWeek = finished && planned > 0 ? { planned, done: Math.min(done, planned) } : null
+    const current = blocks.findIndex((b) => b.start_date && b.end_date && b.start_date <= input.today && input.today <= b.end_date)
+    out.set(sid, {
+      idleDays,
+      lastWeek,
+      week: current < 0 ? null : { index: current + 1, total: blocks.length },
+      ...trafficLight(
         {
           today: input.today,
           hasActiveRoutine: !!r,
@@ -67,7 +85,7 @@ export function computeListLights(input: ListLightsInput, t: TrafficThresholds):
         },
         t,
       ),
-    )
+    })
   }
   return out
 }

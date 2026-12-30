@@ -1,8 +1,5 @@
 import { useEffect, useId, useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Activity, ChevronDown } from 'lucide-react'
-import { Button } from '@/components/ui/Button'
-import { TONE_TINT } from '@/components/v2/ui'
 import { supabase } from '@/lib/supabase'
 import { buildTrainingMonitor, loadMonitorLogs, loadMonitorRoutines, monitorFeed, monitorSummary, weekActivity, weekMatrix } from '@/lib/routine/trainingMonitor'
 import { cn } from '@/lib/utils'
@@ -106,38 +103,4 @@ export function useTrainingMonitor(ownerId: string, opts: { refreshMs?: number; 
     loading: routinesQ.isPending || (!empty && logsQ.isPending),
     empty,
   }
-}
-
-/**
- * v2 · Inicio del entrenador: tarjetita con lo que pasa ahora (quién entrena y cuántos entrenaron hoy).
- * Lleva a la pantalla del monitor. Sin rutinas activas no se muestra.
- */
-export function TrainingLiveTileV2({ ownerId, onOpen }: { ownerId: string; onOpen: () => void }) {
-  const { rows, loading, empty } = useTrainingMonitor(ownerId)
-  if (loading || empty) return null
-  const live = rows.filter((r) => r.state === 'live')
-  const trained = rows.filter((r) => r.state === 'live' || r.state === 'done' || r.state === 'deviated').length
-  return (
-    <Button
-      type="button"
-      variant="ghost"
-      onClick={onOpen}
-      className={cn('hh-pastel h-auto w-full whitespace-normal rounded-2xl px-3.5 py-3 text-left font-normal hover:opacity-90 [&>span]:w-full [&>span]:min-w-0', TONE_TINT.mint)}
-    >
-      <span className="flex w-full min-w-0 items-center gap-3">
-        <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-1.5 text-xs opacity-80">
-            {live.length > 0 ? <LiveDot /> : <Activity className="h-3.5 w-3.5" aria-hidden />}
-            Entrenamientos en progreso
-          </span>
-          <span className="mt-1 block text-2xl font-semibold leading-tight tabular-nums tracking-tight">{live.length}</span>
-          <span className="mt-0.5 block truncate text-xs opacity-80">
-            {live.length ? `${live.slice(0, 2).map((r) => firstName(r.studentName)).join(', ')}${live.length > 2 ? ` y ${live.length - 2} más` : ''} · ` : ''}
-            {trained} de {rows.length} entrenaron hoy
-          </span>
-        </span>
-        <ChevronDown className="h-4 w-4 shrink-0 -rotate-90 opacity-70" aria-hidden />
-      </span>
-    </Button>
-  )
 }

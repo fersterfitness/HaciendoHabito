@@ -526,7 +526,7 @@ export function RoutineBlueprintsPanel() {
                   macroName={cat}
                   blueprints={items.filter((bp) => (bp.category?.trim() || '') === cat && !isBlueprintFolderPlaceholder(bp))}
                   onClose={() => setAssignFor(null)}
-                  onDone={(sid) => navigate(`/students/${sid}`)}
+                  onDone={(sid) => navigate(`/students/${sid}?solapa=rutina`)}
                 />
               ) : null}
               {calendarFor === cat ? (

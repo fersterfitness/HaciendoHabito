@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils'
 import { focusWeekIndex, type DashCtx } from '../dashContext'
 import { Empty, Panel } from '../dashUi'
 import { PreviousRoutineCompare } from './ResumenTab'
+import { Duration, PlannedVsReal } from './RutinaTab'
 
 const LINE_COLORS = ['rgb(var(--chart-1))', 'rgb(var(--tw-sky-400))', 'rgb(var(--tw-violet-400))', 'rgb(var(--tw-emerald-400))', 'rgb(var(--tw-rose-400))']
 const muscleName = (id: MuscleId) => VOLUME_MUSCLES.find((m) => m.id === id)!.label
@@ -26,6 +27,8 @@ export function FuerzaVolumenTab({ ctx }: { ctx: DashCtx }) {
       </div>
       <RmPanel ctx={ctx} />
       <LoadByExercise ctx={ctx} />
+      <PlannedVsReal ctx={ctx} week={focusWeekIndex(ctx)} />
+      <Duration ctx={ctx} />
     </div>
   )
 }

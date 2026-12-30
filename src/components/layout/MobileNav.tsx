@@ -107,7 +107,7 @@ const barItemClass = (active: boolean) =>
     'flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-2xl px-1 py-1.5',
     'transition-[color,transform] duration-200 ease-out motion-safe:active:scale-95',
     appFocusRingClassName,
-    active ? 'text-ink-primary' : 'text-ink-muted hover:text-ink-secondary',
+    active ? 'v2-nav-on text-ink-primary' : 'text-ink-muted hover:text-ink-secondary',
   )
 
 /** Pastilla del ícono: se pinta con el color de marca cuando la sección está activa. */
@@ -120,7 +120,7 @@ function BarIcon({ active, children }: { active: boolean; children: ReactNode })
           <motion.span
             layoutId={reduceMotion ? undefined : 'v2-mobile-pill'}
             aria-hidden
-            className="v2-nav-pill absolute inset-0 -z-10 rounded-full"
+            className="v2-nav-pill v2-nav-active absolute inset-0 -z-10 rounded-full"
             transition={{ type: 'spring', stiffness: 520, damping: 38, mass: 0.7 }}
           />
         ) : null}
@@ -271,7 +271,7 @@ export function MobileNav() {
         )}
       >
         <div className={cn('mx-auto flex items-center gap-1 px-2', IS_V2 ? 'h-[3.75rem]' : 'h-16 max-w-xl')}>
-          {quickActions.length > 0 ? (
+          {quickActions.length > 0 && !IS_V2 ? (
             <>
               {items.slice(0, leftCount)}
               <div className="flex flex-1 justify-center">
@@ -377,6 +377,31 @@ export function MobileNav() {
         </div>
 
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 pb-4">
+          {IS_V2 && quickActions.length ? (
+            <section aria-label="Crear o registrar">
+              <p className="px-1 pb-2 text-3xs font-semibold text-ink-muted">Crear o registrar</p>
+              <div className="grid grid-cols-2 gap-2">
+                {quickActions.map((a) => {
+                  const Icon = a.icon
+                  return (
+                    <Button
+                      key={a.href}
+                      type="button"
+                      variant="secondary"
+                      className="h-11 justify-start px-3 text-xs"
+                      icon={<Icon className="h-4 w-4 shrink-0 text-brand-primary" aria-hidden />}
+                      onClick={() => {
+                        setDrawerOpen(false)
+                        navigate(a.href)
+                      }}
+                    >
+                      {a.label}
+                    </Button>
+                  )
+                })}
+              </div>
+            </section>
+          ) : null}
           {/* Una sola grilla: por sección quedaban filas de 1 o 2 mosaicos. Gestión y Finanzas primero. */}
           <section aria-label="Secciones">
             <p className="px-1 pb-2 text-3xs font-semibold text-ink-muted">Secciones</p>

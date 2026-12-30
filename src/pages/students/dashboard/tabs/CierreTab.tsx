@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { Button } from '@/components/ui/Button'
 import { muscleLabel } from '@/lib/routine/dailyCheckin'
 import { loadClosing, weekStatus } from '@/lib/studentDashboard/load'
 import { fmt1, fmtDay, METRIC_GOOD_HIGH, METRIC_LABEL, metricAverage, painZones, type MetricKey } from '@/lib/studentDashboard/metrics'
@@ -13,7 +14,7 @@ const KEYS: MetricKey[] = ['sleep', 'energy', 'stress', 'soreness', 'motivation'
 export function CierreTab({ ctx }: { ctx: DashCtx }) {
   const routine = ctx.core.routines.find((r) => r.id === ctx.focusRoutineId)
   const prevRoutine = ctx.core.routines.find((r) => r.id === ctx.previousRoutineId)
-  const q = useQuery({ queryKey: ['dash-closing', ctx.studentId, ctx.focusRoutineId], queryFn: () => loadClosing(ctx.ownerId, ctx.studentId, ctx.focusRoutineId) })
+  const q = useQuery({ queryKey: ['dash-closing', ctx.studentId, ctx.focusRoutineId], queryFn: () => loadClosing(ctx.ownerId, ctx.studentId, ctx.focusRoutineId), refetchOnMount: 'always' })
   const days = ctx.core.days.filter((d) => d.routineId === ctx.focusRoutineId)
   const prevDays = ctx.core.days.filter((d) => d.routineId === ctx.previousRoutineId)
 
@@ -124,7 +125,15 @@ export function CierreTab({ ctx }: { ctx: DashCtx }) {
         )}
       </Panel>
 
-      <Panel title="Notas del alumno" sub="Las notas que dejaste en la ficha">
+      <Panel
+        title="Notas para la próxima rutina"
+        sub="Resumen: se escriben y se marcan como hechas en Rutina"
+        action={
+          <Button type="button" size="sm" variant="secondary" onClick={() => ctx.goTo('rutina')}>
+            Editar en Rutina
+          </Button>
+        }
+      >
         {q.data?.coachNotes.length ? (
           <ul className="divide-y divide-surface-border text-xs">
             {q.data.coachNotes.slice(0, 15).map((n) => (

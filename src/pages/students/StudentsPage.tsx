@@ -71,8 +71,13 @@ import { useActiveStudents, useIncomes } from '@/data/finance'
 import { useWebPlanPrices } from '@/data/priceIncrease'
 import { buildPaymentBoard, webPlanPriceMap } from '@/lib/finance/studentPayments'
 import { useQuery } from '@tanstack/react-query'
+import { studentHref } from '@/lib/students/studentHref'
 import { format } from 'date-fns'
 import { computeListLights, loadListLightsInput } from '@/lib/studentDashboard/listLights'
+import { LIGHT_LABEL, type Light } from '@/lib/studentDashboard/trafficLight'
+import { LightDot } from './dashboard/dashUi'
+import { StudentRowsV2 } from './StudentRowsV2'
+import { isPaymentOverdue } from './studentTiles'
 import { loadThresholds } from '@/lib/studentDashboard/trafficLight'
 
 const LEVEL_LABELS: Record<string, string> = {
@@ -234,10 +239,19 @@ type StatusFilter = '' | StudentStatus
 type ExpiryFilter = '' | 'pronto' | 'vencido'
 
 /** Opciones de orden de la tabla (botón neutro tipo Gray UI). */
-type TableSort = 'recommended' | 'name_asc' | 'name_desc' | 'plan_asc' | 'plan_desc' | 'weeks_left'
+type TableSort = 'recommended' | 'name_asc' | 'name_desc' | 'plan_asc' | 'plan_desc' | 'weeks_left' | 'idle' | 'due'
+
+/** Solo v2: salen del semáforo y de Finanzas. */
+const IDLE_SORTS: { value: TableSort; label: string }[] = IS_V2
+  ? [
+      { value: 'idle', label: 'Más días sin cargar · primero' },
+      { value: 'due', label: 'Pago · vencidos y próximos primero' },
+    ]
+  : []
 
 const TABLE_SORT_OPTS: { value: TableSort; label: string }[] = [
   { value: 'weeks_left', label: 'Por terminar rutina · primero' },
+  ...IDLE_SORTS,
   { value: 'recommended', label: 'Activos primero, luego nombre (A→Z)' },
   { value: 'name_asc', label: 'Nombre · A→Z' },
   { value: 'name_desc', label: 'Nombre · Z→A' },
@@ -247,6 +261,8 @@ const TABLE_SORT_OPTS: { value: TableSort; label: string }[] = [
 
 /** Texto corto bajo el título del listado. */
 const SORT_SUBTITLE: Record<TableSort, string> = {
+  idle: 'Más días sin cargar',
+  due: 'Pago más próximo',
   weeks_left: 'Por terminar primero',
   recommended: 'Activos primero · A→Z',
   name_asc: 'Nombre · A→Z',
@@ -267,6 +283,7 @@ function sortStudentsClone(
   list: Student[],
   sort: TableSort,
   remainingWeeks?: (studentId: string) => number,
+  extra?: { idleDays: (studentId: string) => number; dueRank: (studentId: string) => number },
 ): Student[] {
   const nameCmp = (a: Student, b: Student) => a.full_name.localeCompare(b.full_name, 'es')
   const rankActivo = (s: Student) => (s.status === 'activo' ? 0 : 1)
@@ -293,6 +310,12 @@ function sortStudentsClone(
         const rb = remainingWeeks?.(b.id) ?? 99
         return ra - rb || nameCmp(a, b)
       })
+      break
+    case 'idle':
+      copy.sort((a, b) => (extra?.idleDays(b.id) ?? 0) - (extra?.idleDays(a.id) ?? 0) || nameCmp(a, b))
+      break
+    case 'due':
+      copy.sort((a, b) => (extra?.dueRank(a.id) ?? 0) - (extra?.dueRank(b.id) ?? 0) || nameCmp(a, b))
       break
     default:
       break
@@ -702,6 +725,9 @@ export function StudentsPage() {
     staleTime: 5 * 60_000,
   })
   const lightByStudent = useMemo(() => (lightsQ.data ? computeListLights(lightsQ.data, loadThresholds()) : undefined), [lightsQ.data])
+  /** Entrenador en la v2: una fila por alumno, con filtro por semáforo. */
+  const rows = IS_V2 && canSeeTraining(role)
+  const [filterLight, setFilterLight] = useState<'' | Light>('')
   const searchRef = useRef<HTMLInputElement>(null)
   const studentPanelRef = useRef<HTMLDivElement>(null)
 
@@ -855,7 +881,10 @@ export function StudentsPage() {
   const filtered = useMemo(() => localStudents.filter((s) => {
     if (filterLevel  && s.level  !== filterLevel)  return false
     if (filterStatus && s.status !== filterStatus) return false
-    if (filterExpiry) {
+    if (filterLight && (lightByStudent?.get(s.id)?.light ?? 'gray') !== filterLight) return false
+    if (rows && filterExpiry === 'vencido') {
+      if (!isPaymentOverdue(currentPlanByStudent[s.id], paymentByStudent.get(s.id))) return false
+    } else if (filterExpiry) {
       if (!s.plan_end_date) return false
       const d = daysUntil(s.plan_end_date)
       if (filterExpiry === 'pronto'  && !(d >= 0 && d <= 14)) return false
@@ -865,7 +894,7 @@ export function StudentsPage() {
     if (filterGender === 'F' && s.gender !== 'F') return false
     if (filterGender === 'M' && s.gender !== 'M') return false
     return true
-  }), [localStudents, filterLevel, filterStatus, filterExpiry, filterTag, filterGender])
+  }), [localStudents, filterLevel, filterStatus, filterExpiry, filterTag, filterGender, filterLight, rows, lightByStudent, currentPlanByStudent, paymentByStudent])
 
   const v2Summary = useMemo(() => {
     let activos = 0
@@ -878,11 +907,17 @@ export function StudentsPage() {
       if (s.plan_end_date) {
         const d = daysUntil(s.plan_end_date)
         if (d >= 0 && d <= 14) pronto++
-        else if (d < 0) vencido++
+        else if (d < 0 && !rows) vencido++
       }
+      if (rows && isPaymentOverdue(currentPlanByStudent[s.id], paymentByStudent.get(s.id))) vencido++
     }
     return { total: localStudents.length, activos, pausados, pronto, vencido }
-  }, [localStudents])
+  }, [localStudents, rows, currentPlanByStudent, paymentByStudent])
+  const lightCounts = useMemo(() => {
+    const out: Record<Light, number> = { red: 0, yellow: 0, green: 0, gray: 0 }
+    for (const s of localStudents) out[lightByStudent?.get(s.id)?.light ?? 'gray']++
+    return out
+  }, [localStudents, lightByStudent])
   const [showDeleted, setShowDeleted] = useState(false)
 
   /** v2: un solo selector rápido para estado y vencimiento del plan. */
@@ -899,7 +934,7 @@ export function StudentsPage() {
       { value: 'activo' as Quick, label: 'Activos', count: v2Summary.activos },
       { value: 'pausado' as Quick, label: 'Pausados', count: v2Summary.pausados },
       { value: 'pronto' as Quick, label: 'Por vencer', count: v2Summary.pronto },
-      { value: 'vencido' as Quick, label: 'Vencidos', count: v2Summary.vencido },
+      { value: 'vencido' as Quick, label: rows ? 'Pago vencido' : 'Vencidos', count: v2Summary.vencido },
     ]
   ).filter((o) => o.value === 'all' || o.count > 0 || o.value === quick)
 
@@ -927,8 +962,17 @@ export function StudentsPage() {
   }, [weekByStudent, weeksByStudent])
 
   const sortedForTable = useMemo(
-    () => sortStudentsClone(filtered, tableSort, remainingWeeksOf),
-    [filtered, tableSort, remainingWeeksOf],
+    () =>
+      sortStudentsClone(filtered, tableSort, remainingWeeksOf, {
+        idleDays: (id) => lightByStudent?.get(id)?.idleDays ?? -1,
+        // Primero lo vencido, después por día de pago; al fondo quien ya pagó, está bonificado o no tiene día.
+        dueRank: (id) => {
+          const p = paymentByStudent.get(id)
+          if (isPaymentOverdue(currentPlanByStudent[id], p)) return -1
+          return !p || p.state === 'pagado' || p.state === 'sin_cargo' || p.dueDay == null ? 99 : p.dueDay
+        },
+      }),
+    [filtered, tableSort, remainingWeeksOf, lightByStudent, paymentByStudent, currentPlanByStudent],
   )
 
   const visibleForTable = useMemo(
@@ -938,7 +982,7 @@ export function StudentsPage() {
 
   useEffect(() => {
     setTableVisibleCount(TABLE_PAGE_SIZE)
-  }, [search, filterLevel, filterStatus, filterExpiry, filterTag, filterGender, tableSort])
+  }, [search, filterLevel, filterStatus, filterExpiry, filterTag, filterGender, filterLight, tableSort])
 
   return (
     <div>
@@ -991,6 +1035,26 @@ export function StudentsPage() {
                 />
               </div>
             </div>
+            {rows ? (
+              <div role="group" aria-label="Filtrar por semáforo" className="flex flex-wrap items-center gap-1.5">
+                <span className="mr-1 text-xs text-ink-muted">Semáforo</span>
+                {(['red', 'yellow', 'green', 'gray'] as const).map((l) => (
+                  <Button
+                    key={l}
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    aria-pressed={filterLight === l}
+                    onClick={() => setFilterLight(filterLight === l ? '' : l)}
+                    className={cn('h-7 gap-1.5 rounded-full border px-2.5', filterLight === l ? 'border-brand-primary text-ink-primary' : 'border-surface-border')}
+                  >
+                    <LightDot light={l} />
+                    {l === 'gray' ? 'Sin datos' : LIGHT_LABEL[l]}
+                    <span className="tabular-nums text-ink-muted">{lightsQ.isPending ? '–' : lightCounts[l]}</span>
+                  </Button>
+                ))}
+              </div>
+            ) : null}
             {filterLevel || filterTag || filterGender ? (
               <div className="flex flex-wrap items-center gap-2">
                 {filterLevel ? (
@@ -1147,12 +1211,25 @@ export function StudentsPage() {
           />
         ) : (
           <>
-            {IS_V2 && listView === 'cards' ? (
+            {rows ? (
+              <StudentRowsV2
+                students={visibleForTable}
+                onOpen={(studentId) => navigate(studentHref(studentId, 'datos'))}
+                onDashboard={(studentId) => navigate(studentHref(studentId))}
+                onAvatarUpdated={() => { void fetchStudents(search) }}
+                activeRoutineStudentIds={activeRoutineStudentIds}
+                weekByStudent={weekByStudent}
+                weeksByStudent={weeksByStudent}
+                rmTestDueIds={rmTestDueIds}
+                currentPlanByStudent={currentPlanByStudent}
+                paymentByStudent={paymentByStudent}
+                lightByStudent={lightByStudent}
+              />
+            ) : IS_V2 && listView === 'cards' ? (
               <StudentCardsV2
                 students={visibleForTable}
                 selectedStudentId={selectedStudentId}
                 onOpen={(studentId) => setSelectedStudentId(studentId)}
-                onDashboard={canSeeTraining(role) ? (studentId) => navigate(`/students/${studentId}/dashboard`) : undefined}
                 onAvatarUpdated={() => { void fetchStudents(search) }}
                 activeRoutineStudentIds={activeRoutineStudentIds}
                 weekByStudent={weekByStudent}

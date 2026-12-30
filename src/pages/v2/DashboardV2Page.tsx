@@ -7,25 +7,17 @@ import toast from 'react-hot-toast'
 import {
   CalendarClock,
   CheckCheck,
-  ChevronDown,
-  Dumbbell,
-  Megaphone,
   CalendarDays,
   CalendarPlus,
   Check,
   ClipboardList,
-  RotateCcw,
-  UtensilsCrossed,
   Copy,
   HeartPulse,
   LayoutGrid,
-  MessageSquare,
-  Plus,
   Ruler,
   Users,
   Wallet,
 } from 'lucide-react'
-import type { LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon'
@@ -36,7 +28,6 @@ import {
   MetaChipV2,
   PageV2,
   PillButtonV2,
-  ProgressRingV2,
   PulseCardV2,
   SectionTitleV2,
   SegmentedV2,
@@ -56,31 +47,23 @@ import type { SeasonalMenuTemplate } from '@/lib/nutrition/seasonalMenuLibrary'
 import { GettingStartedV2 } from '@/components/dashboard/GettingStartedV2'
 import { UrgentMessagesPanelV2 } from '@/components/dashboard/UrgentMessagesPanelV2'
 import { WebRequestsPanelV2 } from '@/components/dashboard/WebRequestsPanelV2'
-import { TrainingAlertsPanelV2 } from '@/components/dashboard/TrainingAlertsPanelV2'
-import { TrainingLiveTileV2 } from '@/components/dashboard/TrainingMonitorCardV2'
-import { MonthReviewsPanelV2 } from '@/components/dashboard/MonthReviewsPanelV2'
-import { AdminNewStudentsPanelV2 } from '@/components/dashboard/AdminNewStudentsPanelV2'
 import { DaySummaryCardV2 } from '@/components/dashboard/DaySummaryCardV2'
-import { TrainerTasksPanelV2 } from '@/components/dashboard/TrainerTasksPanelV2'
 import { UpcomingConsultCardV2 } from '@/components/dashboard/UpcomingConsultCardV2'
 import { recordMenuUse } from '@/lib/nutrition/menuSuggestions'
-import { WebIntakeAccessRequestsPanel } from '@/components/settings/WebIntakeAccessRequestsPanel'
 import { canSeeTraining } from '@/config/navigation'
-import { useNavCounts } from '@/stores/navCounts'
-import { markReminderSent, unmarkReminderSent, useActiveStudents, useIncomes, useSentReminders } from '@/data/finance'
+import { markReminderSent, useActiveStudents, useIncomes, useSentReminders } from '@/data/finance'
 import { useWebPlanPrices } from '@/data/priceIncrease'
-import { useDailyMissions, ymdLocal, type DailyTaskRow, type MissionDef, type TaskCategory } from '@/data/dailyTasks'
-import { loadWeekStatusByOwner } from '@/lib/checkIn/routineWeekProgress'
-import { fetchRoutineList, routineKeys } from '@/data/routines'
 import { useAppNavigate } from '@/hooks/useAppNavigate'
 import { loadNutritionistOps } from '@/lib/dashboard/nutritionistOps'
 import { buildNutritionistToday, tomorrowReminderMessage, type TodayAppointment } from '@/lib/dashboard/nutritionistToday'
 import { buildPaymentBoard, monthKey, reminderMessage, webPlanPriceMap, type StudentPaymentRow } from '@/lib/finance/studentPayments'
 import { supabase } from '@/lib/supabase'
-import { TRAINER_WEEKLY_REMINDERS, isTrainerReminderHighlightedToday } from '@/lib/trainerWeeklyReminders'
 import { copyWhatsAppMessage, normalizePhoneForWhatsApp, shareToWhatsApp, WHATSAPP_DIRECT_PASTE_HINT } from '@/lib/whatsapp'
 import { cn, formatCurrency } from '@/lib/utils'
 import { useAuthStore } from '@/stores/authStore'
+import { daysToBirthday, firstName, fmtDay, greetingFor, greetName, namesPreview as names } from '@/lib/dashboard/homeFormat'
+import { TrainerHomeV2 } from './home/TrainerHomeV2'
+
 
 type AppointmentLite = {
   id: string
@@ -91,44 +74,9 @@ type AppointmentLite = {
   student?: { full_name?: string | null } | null
 }
 
-type Filter = 'all' | 'cobros' | 'feedback' | 'rutinas' | 'semana' | 'turnos' | 'seguimiento'
+type Filter = 'all' | 'cobros' | 'turnos' | 'seguimiento'
 
 const DAY_MS = 86_400_000
-
-/** Misiones: el naranja del «Para hoy» del entrenador (pedido oct-7: naranja y negro). */
-// Feedback nov3: «Progresos» junta lo de la semana del alumno (devolución, última semana, rutina terminada).
-const CATEGORY_FILTER: Record<TaskCategory, Filter> = { feedback: 'feedback', rutinas: 'feedback', avisos: 'semana', cobros: 'cobros' }
-const CATEGORY_LABEL: Record<TaskCategory, string> = { feedback: 'Progreso', rutinas: 'Rutina', avisos: 'Aviso', cobros: 'Cobro' }
-const CATEGORY_ICON: Record<TaskCategory, LucideIcon> = { feedback: MessageSquare, rutinas: Dumbbell, avisos: Megaphone, cobros: Wallet }
-
-/** Copy de los avisos semanales del entrenador (los mismos que el Inicio anterior). */
-const WEEKLY_COPY: Record<string, { title: string; meta: string; cta: string; href: string }> = {
-  'checkins-send-friday': {
-    title: 'Hoy es viernes: mandá el feedback semanal',
-    meta: 'Link general al grupo o uno por alumno desde Consulta semanal',
-    cta: 'Ir a enviar',
-    href: '/feedback',
-  },
-  'off-context-wednesday': {
-    title: 'Hoy es miércoles: Saliendo de contexto',
-    meta: 'Armá el hilo de la semana',
-    cta: 'Armar el hilo',
-    href: '/contexto',
-  },
-}
-
-const doneKey = () => {
-  const d = new Date()
-  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`
-}
-
-function isDone(id: string): boolean {
-  try {
-    return localStorage.getItem(`hh-reminder-done:${id}`) === doneKey()
-  } catch {
-    return false
-  }
-}
 
 /**
  * Turnos de mañana a los que ya se les mandó (o se descartó) el recordatorio. Se guarda en
@@ -170,55 +118,27 @@ const AnimatedTask = forwardRef<HTMLDivElement, { index: number; late?: boolean;
   )
 })
 
-function names(list: { full_name: string | null }[]) {
-  return (
-    list
-      .slice(0, 4)
-      .map((m) => firstName(m.full_name))
-      .join(', ') + (list.length > 4 ? ` y ${list.length - 4} más` : '')
-  )
-}
-
-function daysToBirthday(birthDate: string, today: Date): number {
-  const [, m, d] = birthDate.slice(0, 10).split('-').map(Number)
-  const t0 = new Date(today.getFullYear(), today.getMonth(), today.getDate())
-  let next = new Date(today.getFullYear(), (m ?? 1) - 1, d ?? 1)
-  if (next < t0) next = new Date(today.getFullYear() + 1, (m ?? 1) - 1, d ?? 1)
-  return Math.round((next.getTime() - t0.getTime()) / DAY_MS)
-}
-
-function daysFromToday(ymd: string, today: Date): number {
-  const [y, m, d] = ymd.slice(0, 10).split('-').map(Number)
-  const t0 = new Date(today.getFullYear(), today.getMonth(), today.getDate())
-  return Math.round((new Date(y!, m! - 1, d!).getTime() - t0.getTime()) / DAY_MS)
-}
-
-const fmtDay = (ymd: string | null) => (ymd ? format(new Date(`${ymd}T12:00:00`), 'd/MM') : '')
-const firstName = (full: string | null | undefined) => (full ?? '').trim().split(/\s+/)[0] ?? ''
-/** Nombre para el saludo: nunca el mail (cuentas sin nombre cargado). */
-const greetName = (full: string | null | undefined) => {
-  const n = firstName(full)
-  return n.includes('@') ? '' : n
-}
 /** Plata corta para la franja del celu: $296k, $1,2M. */
 const shortMoney = (n: number) =>
   n >= 1_000_000 ? `$${(n / 1_000_000).toFixed(1).replace('.', ',')}M` : n >= 1000 ? `$${Math.round(n / 1000)}k` : `$${Math.round(n)}`
 
-/**
- * Inicio v2: lo que hay que hacer hoy en una sola lista (con la acción en la misma fila), la agenda
- * y los cumpleaños al costado (si hay). Las estadísticas del mes siguen en «Estadísticas».
- */
+/** Inicio v2: el entrenador tiene el suyo (tablero); los demás profesionales, la lista «Para hoy». */
 export function DashboardV2Page() {
+  const { user, profile } = useAuthStore()
+  if (user && canSeeTraining(profile?.role)) return <TrainerHomeV2 ownerId={user.id} />
+  return <ProfessionalHomeV2 />
+}
+
+/**
+ * Inicio de la nutricionista (y del resto de los profesionales): lo que hay que hacer hoy en una sola lista
+ * (con la acción en la misma fila), la agenda y los cumpleaños al costado (si hay).
+ */
+function ProfessionalHomeV2() {
   const { user, profile } = useAuthStore()
   const navigate = useAppNavigate()
   const role = profile?.role
-  const trains = canSeeTraining(role)
-  /** «Para hoy» como misiones (tildar, deshacer, vencidas): el Inicio del entrenador. */
-  const missionsOn = trains
-  const handlesMoney = role === 'admin' || role === 'trainer' || role === 'nutritionist'
-  const [, setTick] = useState(0)
+  const handlesMoney = role === 'nutritionist'
   const [filter, setFilter] = useState<Filter>('all')
-  const [doneOpen, setDoneOpen] = useState(true)
 
   const today = useMemo(() => new Date(), [])
   const isNutri = role === 'nutritionist'
@@ -239,12 +159,6 @@ export function DashboardV2Page() {
   /** Foto del alumno por nombre (las tareas traen el nombre; los alumnos activos, la ruta de la foto). */
   const photoByName = useMemo(() => new Map(students.filter((s) => s.avatar_path).map((s) => [s.full_name, s.avatar_path])), [students])
   const photo = (name: string) => photoByName.get(name) ?? null
-
-  const routinesQ = useQuery({
-    queryKey: routineKeys.list(user?.id),
-    queryFn: () => fetchRoutineList(user!.id),
-    enabled: Boolean(user) && trains,
-  })
 
   // Semana de lunes a domingo, para la tira de días de la agenda.
   const weekStart = useMemo(() => {
@@ -268,54 +182,6 @@ export function DashboardV2Page() {
         .lt('starts_at', end.toISOString())
         .order('starts_at')
       return (data ?? []) as unknown as AppointmentLite[]
-    },
-  })
-
-  // Feedback nov3: el alumno avisa «terminé mi semana X» desde su link; le toca la devolución (los lunes).
-  const devolutionsQ = useQuery({
-    queryKey: ['v2', 'week-done-notices', user?.id],
-    enabled: Boolean(user) && trains,
-    queryFn: async () => {
-      const since = new Date(today.getTime() - 8 * DAY_MS)
-      const { data, error } = await supabase
-        .from('student_urgent_messages')
-        .select('id, student_id, week_number, created_at')
-        .eq('owner_id', user!.id)
-        .eq('kind', 'week_done')
-        .gte('created_at', since.toISOString())
-        .order('created_at', { ascending: false })
-      if (error) return []
-      return (data ?? []) as { id: string; student_id: string; week_number: number | null; created_at: string }[]
-    },
-  })
-
-  // Entrenador: alumnos que en su último feedback marcaron que cerraron el mes o están en la última semana.
-  const closingQ = useQuery({
-    queryKey: ['v2', 'closing-month', user?.id],
-    enabled: Boolean(user) && trains,
-    queryFn: async () => [...(await loadWeekStatusByOwner(user!.id)).entries()],
-  })
-
-  // Entrenador: planes de alimentación que vencen en una semana (o vencieron hace poco) y siguen vigentes.
-  const mealPlansQ = useQuery({
-    queryKey: ['v2', 'meal-plans-ending', user?.id, format(today, 'yyyy-MM-dd')],
-    enabled: Boolean(user) && trains,
-    queryFn: async () => {
-      const { data } = await supabase
-        .from('trainer_student_meal_plans')
-        .select('id, title, end_date, student_id, student:students(full_name, status)')
-        .eq('owner_id', user!.id)
-        .is('completed_at', null)
-        .not('end_date', 'is', null)
-        .gte('end_date', ymdLocal(new Date(today.getTime() - 14 * DAY_MS)))
-        .lte('end_date', ymdLocal(new Date(today.getTime() + 7 * DAY_MS)))
-      return ((data ?? []) as unknown as {
-        id: string
-        title: string
-        end_date: string
-        student_id: string
-        student?: { full_name?: string | null; status?: string | null } | null
-      }[]).filter((m) => (m.student?.status ?? 'activo') === 'activo')
     },
   })
 
@@ -441,14 +307,6 @@ export function DashboardV2Page() {
     }
   }, [board])
 
-  const routines = useMemo(() => {
-    const active = (trains ? (routinesQ.data ?? []) : []).filter(
-      (r) => r.student_id && (r.status === 'activa' || r.status === 'por_vencer'),
-    )
-    const withRoutine = new Set(active.map((r) => r.student_id))
-    return { without: students.filter((s) => !withRoutine.has(s.id)) }
-  }, [routinesQ.data, students, today, trains])
-
   const birthdays = useMemo(
     () =>
       students
@@ -459,131 +317,11 @@ export function DashboardV2Page() {
     [students, today],
   )
 
-  const weekly = trains
-    ? TRAINER_WEEKLY_REMINDERS.filter((r) => WEEKLY_COPY[r.id] && isTrainerReminderHighlightedToday(r, today) && (missionsOn || !isDone(r.id)))
-    : []
-  const devolutions = useMemo(() => {
-    if (!trains) return []
-    const byId = new Map(students.map((s) => [s.id, s]))
-    return (devolutionsQ.data ?? [])
-      .map((m) => ({ ...m, student: byId.get(m.student_id) }))
-      .filter((m): m is typeof m & { student: NonNullable<typeof m.student> } => Boolean(m.student))
-  }, [devolutionsQ.data, students, trains])
-  const weekClosers = new Set(devolutions.map((d) => d.student_id)).size
   const weekAppointments = useMemo(() => appointmentsQ.data ?? [], [appointmentsQ.data])
   const dayIndex = (iso: string) => Math.floor((new Date(iso).getTime() - weekStart.getTime()) / DAY_MS)
   const todayIndex = (today.getDay() + 6) % 7
   const appointmentsToday = weekAppointments.filter((a) => dayIndex(a.starts_at) === todayIndex)
   const dayAppointments = weekAppointments.filter((a) => dayIndex(a.starts_at) === selectedDay)
-
-  const weekKey = ymdLocal(weekStart)
-  const todayKey = ymdLocal(today)
-  const closing = useMemo(() => {
-    if (!trains) return []
-    const byId = new Map(students.map((s) => [s.id, s]))
-    return (closingQ.data ?? [])
-      .filter(([, st]) => st.finished || st.lastWeek)
-      .map(([id, st]) => ({ student: byId.get(id), st }))
-      .filter((x): x is { student: NonNullable<typeof x.student>; st: (typeof x)['st'] } => Boolean(x.student))
-  }, [closingQ.data, students, trains])
-  const mealPlansEnding = useMemo(
-    () => (trains ? (mealPlansQ.data ?? []) : []).map((m) => ({ m, days: daysFromToday(m.end_date, today) })).sort((a, b) => a.days - b.days),
-    [mealPlansQ.data, today, trains],
-  )
-
-  const missionKeys = {
-    closing: (studentId: string, at: string | null) => `cierre:${studentId}:${(at ?? '').slice(0, 10)}`,
-    weekly: (id: string) => `aviso:${id}:${todayKey}`,
-    mealPlan: (id: string) => `plan-fin:${id}`,
-    devolution: (id: string) => `devolucion:${id}`,
-    routineEnd: (id: string) => `rutina-fin:${id}`,
-    without: `rutina-sin:${weekKey}`,
-    cobro: (r: StudentPaymentRow) => `cobro:${r.studentId}:${period}:${r.reminder}`,
-  }
-
-  const missionDefs = useMemo<MissionDef[]>(() => {
-    if (!missionsOn) return []
-    const out: MissionDef[] = []
-    for (const r of weekly) {
-      const c = WEEKLY_COPY[r.id]!
-      out.push({ key: missionKeys.weekly(r.id), category: 'avisos', title: c.title, detail: c.meta, href: c.href })
-    }
-    for (const { m, days } of mealPlansEnding) {
-      const who = m.student?.full_name ?? 'Alumno'
-      out.push({
-        key: missionKeys.mealPlan(m.id),
-        category: 'avisos',
-        title: `Plan de alimentación de ${who}`,
-        detail: days < 0 ? 'Venció: armá el que sigue.' : 'Está por vencer: armá el que sigue.',
-        href: '/meal-plans',
-      })
-    }
-    for (const d of devolutions)
-      out.push({
-        key: missionKeys.devolution(d.id),
-        category: 'feedback',
-        title: `Devolución a ${d.student.full_name}${d.week_number ? `: terminó su semana ${d.week_number}` : ''}`,
-        href: `/students/${d.student_id}`,
-      })
-    for (const { student, st } of closing)
-      out.push({
-        key: missionKeys.closing(student.id, st.submittedAt),
-        category: 'rutinas',
-        title: `${student.full_name} ${st.finished ? 'cerró su mes' : 'está en su última semana'}: armá la que sigue`,
-        href: `/students/${student.id}`,
-      })
-    if (routines.without.length)
-      out.push({ key: missionKeys.without, category: 'rutinas', title: `${routines.without.length} sin rutina activa`, detail: names(routines.without), href: '/students' })
-    if (handlesMoney)
-      for (const r of payItems)
-        out.push({ key: missionKeys.cobro(r), category: 'cobros', title: `Cobrar a ${r.fullName}`, href: `/students/${r.studentId}` })
-    return out
-    // missionKeys/names son funciones puras de lo que ya está en las dependencias.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [missionsOn, weekly.map((w) => w.id).join(), mealPlansEnding, devolutions, closing, routines, payItems, handlesMoney, weekKey, todayKey, period])
-
-  const missions = useDailyMissions(missionsOn ? user?.id : undefined, missionDefs, today)
-  const defByKey = useMemo(() => new Map(missionDefs.map((d) => [d.key, d])), [missionDefs])
-  /** ¿Se muestra la tarjeta? Con misiones, las ya tildadas pasan a «Hechas hoy». */
-  const isOpen = (key: string) => !missionsOn || !missions.stateOf(key).done
-  /** Tilda y avisa con «Deshacer» a mano, por si fue sin querer. */
-  const completeWithUndo = (def: Parameters<typeof missions.complete>[0], title: string) => {
-    missions.complete(def)
-    toast(
-      (t) => (
-        <span className="flex items-center gap-3 text-[13px]">
-          <span className="min-w-0 max-w-[16rem] truncate">Hecha: {title}</span>
-          <Button
-            type="button"
-            variant="soft"
-            size="sm"
-            onClick={() => {
-              missions.undo(def)
-              toast.dismiss(t.id)
-            }}
-          >
-            Deshacer
-          </Button>
-        </span>
-      ),
-      { duration: 6000 },
-    )
-  }
-  const complete = (key: string) => {
-    const d = defByKey.get(key)
-    if (missionsOn && d) completeWithUndo(d, d.title)
-  }
-  const missionCard = (key: string) => (missionsOn ? { onCheck: () => complete(key), late: missions.stateOf(key).overdue } : {})
-  // Lo atrasado ya no lleva etiqueta: la lista lo agrupa bajo «Atrasado».
-  const overdueTag = (_key: string) => null
-  async function undoMission(row: DailyTaskRow) {
-    missions.undo(row)
-    // Cobro: también vuelve a la lista de avisos de pago (si se había marcado como avisado).
-    const m = /^cobro:([^:]+):([^:]+):(due|overdue)$/.exec(row.task_key)
-    if (m) await unmarkReminderSent({ student_id: m[1]!, period: m[2]!, kind: m[3] as 'due' | 'overdue' })
-  }
-  const openDefs = missionDefs.filter((d) => isOpen(d.key))
-  const orphans = missionsOn ? missions.orphans : []
 
   const nutriCounts = isNutri
     ? {
@@ -591,16 +329,8 @@ export function DashboardV2Page() {
         seguimiento: nutri.symptoms.length + (nutri.overdue.length ? 1 : 0) + (nutri.anamnesis.length ? 1 : 0),
       }
     : { turnos: 0, seguimiento: 0 }
-  const pendingCount = missionsOn
-    ? openDefs.length + orphans.length + nutriCounts.turnos + nutriCounts.seguimiento
-    : nutriCounts.turnos +
-    nutriCounts.seguimiento +
-    weekly.length +
-    (handlesMoney ? payItems.length : 0) +
-    devolutions.length +
-    (trains && routines.without.length ? 1 : 0)
-  const loading =
-    studentsQ.isPending || (handlesMoney && incomesQ.isPending) || (isNutri && nutriQ.isPending) || (missionsOn && !missions.ready)
+  const pendingCount = nutriCounts.turnos + nutriCounts.seguimiento + (handlesMoney ? payItems.length : 0)
+  const loading = studentsQ.isPending || (handlesMoney && incomesQ.isPending) || (isNutri && nutriQ.isPending)
 
   async function sendOrCopy(message: string, phone: string | null | undefined) {
     const digits = normalizePhoneForWhatsApp(phone)
@@ -657,43 +387,12 @@ export function DashboardV2Page() {
     markReminded(a.id)
   }
 
-  function markWeeklyDone(id: string) {
-    try {
-      localStorage.setItem(`hh-reminder-done:${id}`, doneKey())
-    } catch {
-      /* modo privado: vuelve a salir al recargar */
-    }
-    setTick((t) => t + 1)
-  }
-
   const dateLabel = format(today, "EEEE d 'de' MMMM", { locale: es })
-  const hour = today.getHours()
-  const greeting = hour < 13 ? 'Buen día' : hour < 20 ? 'Buenas tardes' : 'Buenas noches'
-  const routineTotal = students.length
-  const withRoutine = Math.max(0, routineTotal - routines.without.length)
-
-  const missionCount = (c: TaskCategory) =>
-    openDefs.filter((d) => d.category === c).length + orphans.filter((r) => r.category === c).length
-  const counts = missionsOn
-    ? {
-        cobros: missionCount('cobros'),
-        feedback: missionCount('feedback') + missionCount('rutinas'),
-        rutinas: 0,
-        semana: missionCount('avisos'),
-        turnos: nutriCounts.turnos,
-        seguimiento: nutriCounts.seguimiento,
-      }
-    : {
-        cobros: handlesMoney ? payItems.length : 0,
-        feedback: devolutions.length + closing.length + (trains && routines.without.length ? 1 : 0),
-        rutinas: 0,
-        semana: weekly.length,
-        turnos: nutriCounts.turnos,
-        seguimiento: nutriCounts.seguimiento,
-      }
-  // La última tildada arriba: si fue sin querer, es la primera de la lista.
-  const doneToday = missionsOn ? missions.completedToday.filter((r) => filter === 'all' || CATEGORY_FILTER[r.category] === filter).reverse() : []
-  const doneTotal = missionsOn ? missions.completedToday.length : 0
+  const counts = {
+    cobros: handlesMoney ? payItems.length : 0,
+    turnos: nutriCounts.turnos,
+    seguimiento: nutriCounts.seguimiento,
+  }
   const show = (f: Exclude<Filter, 'all'>) => filter === 'all' || filter === f
   const toggle = (f: Filter) => setFilter((cur) => (cur === f || f === 'all' ? 'all' : f))
 
@@ -712,39 +411,16 @@ export function DashboardV2Page() {
       label: 'Seguimiento',
       visible: isNutri,
     },
-    // Orden que pidió el entrenador (nov3): Progresos, Cobros, Avisos. Las consultas urgentes van en su panel.
-    {
-      key: 'feedback',
-      label: 'Progresos',
-      visible: trains,
-    },
     {
       key: 'cobros',
       label: 'Cobros',
       visible: handlesMoney,
     },
-    {
-      key: 'semana',
-      label: 'Avisos',
-      visible: trains,
-    },
   ]
 
-  const filterTiles = tiles.filter((t) => t.visible && (missionsOn || counts[t.key] > 0 || filter === t.key))
-
+  const filterTiles = tiles.filter((t) => t.visible && (counts[t.key] > 0 || filter === t.key))
 
   const fmtTime = (iso: string) => format(new Date(iso), 'HH:mm')
-  // Números del día para el menú lateral.
-  const setNavCounts = useNavCounts((st) => st.setCounts)
-  const overduePayments = payItems.filter((r) => r.timing !== 'hoy').length
-  useEffect(() => {
-    if (!missionsOn || loading) return
-    setNavCounts({
-      ...(pendingCount ? { '/dashboard': { n: pendingCount, tone: 'accent' as const } } : {}),
-      ...(handlesMoney && overduePayments ? { '/finances': { n: overduePayments, tone: 'alert' as const } } : {}),
-    })
-  }, [missionsOn, loading, pendingCount, handlesMoney, overduePayments, setNavCounts])
-
   let taskIndex = 0
   let lateShown = 0
   let onTimeShown = 0
@@ -769,28 +445,16 @@ export function DashboardV2Page() {
     <StatStripV2
       filled
       items={[
-        trains
-          ? {
-              // Feedback nov3: ya no hay formulario semanal; cuenta quién avisó «terminé mi semana» desde su link.
-              label: 'Cerraron la semana',
-              value: devolutionsQ.isPending || loading ? '—' : String(weekClosers),
-              suffix: `/${students.length}`,
-              tone: 'lavender' as const,
-              progress: students.length ? weekClosers / students.length : undefined,
-              onClick: () => navigate('/students'),
-            }
-          : {
-              label: 'Turnos hoy',
-              value: appointmentsQ.isPending ? '—' : String(appointmentsToday.length),
-              tone: 'sky' as const,
-              onClick: () => navigate('/appointments'),
-            },
         {
-          label: trains ? 'Con rutina' : 'Activos',
-          value: loading || (trains && routinesQ.isPending) ? '—' : String(trains ? withRoutine : students.length),
-          suffix: trains ? `/${routineTotal}` : undefined,
+          label: 'Turnos hoy',
+          value: appointmentsQ.isPending ? '—' : String(appointmentsToday.length),
+          tone: 'sky' as const,
+          onClick: () => navigate('/appointments'),
+        },
+        {
+          label: 'Activos',
+          value: loading ? '—' : String(students.length),
           tone: 'mint' as const,
-          progress: trains && routineTotal ? withRoutine / routineTotal : undefined,
           onClick: () => navigate(role === 'nutritionist' ? '/nutrition' : '/students'),
         },
         ...(handlesMoney
@@ -805,9 +469,6 @@ export function DashboardV2Page() {
       ]}
     />
   )
-
-  // Entrenador: tarjetita con los entrenamientos en progreso; el detalle está en su propia pantalla.
-  const liveTile = user && trains ? <TrainingLiveTileV2 ownerId={user.id} onOpen={() => navigate('/monitor')} /> : null
 
   const nextConsult =
     isNutri && nutri.next ? (
@@ -848,45 +509,31 @@ export function DashboardV2Page() {
         title="Inicio"
         actions={
           <>
-            {/* Entrenador: «Estadísticas» se sacó (pedido nov3): esos datos ya están en el Inicio. */}
-            {trains ? null : (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="hidden sm:inline-flex"
-                icon={<LayoutGrid className="h-3.5 w-3.5" />}
-                onClick={() => navigate('/dashboard/completo')}
-              >
-                Estadísticas
-              </Button>
-            )}
-            {trains ? (
-              <Button size="sm" icon={<Plus className="h-3.5 w-3.5" />} onClick={() => navigate('/students?create=1')}>
-                Nuevo alumno
-              </Button>
-            ) : (
-              <Button size="sm" icon={<CalendarPlus className="h-3.5 w-3.5" />} onClick={() => navigate('/appointments')}>
-                Agendar turno
-              </Button>
-            )}
+            <Button
+              variant="ghost"
+              size="sm"
+              className="hidden sm:inline-flex"
+              icon={<LayoutGrid className="h-3.5 w-3.5" />}
+              onClick={() => navigate('/dashboard/completo')}
+            >
+              Estadísticas
+            </Button>
+            <Button size="sm" icon={<CalendarPlus className="h-3.5 w-3.5" />} onClick={() => navigate('/appointments')}>
+              Agendar turno
+            </Button>
           </>
         }
       />
       <PageV2>
         <GreetingV2
           eyebrow={dateLabel.charAt(0).toUpperCase() + dateLabel.slice(1)}
-          title={`${greeting}${greetName(profile?.full_name) ? `, ${greetName(profile?.full_name)}` : ''}`}
-          lead={missionsOn && !loading && doneTotal + pendingCount > 0 ? <ProgressRingV2 done={doneTotal} total={doneTotal + pendingCount} /> : undefined}
+          title={`${greetingFor(today)}${greetName(profile?.full_name) ? `, ${greetName(profile?.full_name)}` : ''}`}
         >
           {loading
             ? 'Cargando lo de hoy…'
-            : missionsOn && doneTotal + pendingCount > 0
-              ? pendingCount
-                ? `${pendingCount === 1 ? 'Queda 1 cosa' : `Quedan ${pendingCount} cosas`} para resolver hoy.`
-                : '¡Misiones cumplidas!'
-              : pendingCount
-                ? `Tenés ${pendingCount} ${pendingCount === 1 ? 'cosa' : 'cosas'} para resolver.`
-                : 'No hay nada urgente.'}
+            : pendingCount
+              ? `Tenés ${pendingCount} ${pendingCount === 1 ? 'cosa' : 'cosas'} para resolver.`
+              : 'No hay nada urgente.'}
         </GreetingV2>
 
         {user ? (
@@ -899,28 +546,13 @@ export function DashboardV2Page() {
             <WebRequestsPanelV2 userId={user.id} onOpen={(rid) => navigate(`/mi-pagina?solicitud=${rid}`)} />
           </div>
         ) : null}
-        {user && trains ? (
-          <div className="mb-8 empty:hidden">
-            <TrainingAlertsPanelV2 ownerId={user.id} onOpenRoutine={(rid) => navigate(`/routines/${rid}`)} />
-          </div>
-        ) : null}
-        {user && trains ? (
-          <div className="mb-8 empty:hidden">
-            <MonthReviewsPanelV2 ownerId={user.id} />
-          </div>
-        ) : null}
-        {role === 'admin' ? (
-          <div className="mb-8 empty:hidden">
-            <AdminNewStudentsPanelV2 />
-          </div>
-        ) : null}
-        {(isNutri || role === 'trainer') && user && !studentsQ.isPending ? (
+        {isNutri && user && !studentsQ.isPending ? (
           <div className="mb-8 empty:hidden">
             <GettingStartedV2
               ownerId={user.id}
               hasPatients={students.length > 0}
               onGo={(href) => navigate(href)}
-              variant={isNutri ? 'nutritionist' : 'trainer'}
+              variant="nutritionist"
             />
           </div>
         ) : null}
@@ -930,10 +562,6 @@ export function DashboardV2Page() {
           <section className="min-w-0">
             {nextConsult ? <div className="mb-8 hidden lg:block lg:empty:hidden">{nextConsult}</div> : null}
             <SectionTitleV2>Para hoy</SectionTitleV2>
-
-            {missionsOn && !loading && !missions.persistent && doneTotal + pendingCount > 0 ? (
-              <p className="mb-3 text-2xs text-ink-muted">Falta correr el SQL 20261109120000_trainer_daily_tasks.sql: lo que tildes se pierde al recargar.</p>
-            ) : null}
 
             {loading ? (
               <div className={TASK_PANEL_V2}>
@@ -967,9 +595,7 @@ export function DashboardV2Page() {
                 <p className="mt-1 text-[13px] text-ink-secondary">
                   {isNutri
                     ? 'No hay turnos para recordar, cobros ni pacientes para revisar.'
-                    : missionsOn && doneTotal
-                      ? `Cumpliste las ${doneTotal} misiones de hoy.`
-                      : 'No hay cobros, feedback ni rutinas pendientes para hoy.'}
+                    : 'No hay cobros ni turnos pendientes para hoy.'}
                 </p>
               </motion.div>
             ) : (
@@ -986,40 +612,6 @@ export function DashboardV2Page() {
               ) : null}
               <div className={TASK_LIST_V2}>
                 <AnimatePresence mode="popLayout" initial>
-                {orphans
-                  .filter((row) => show(CATEGORY_FILTER[row.category] as Exclude<Filter, 'all'>))
-                  .map((row) =>
-                    T(
-                      `orphan-${row.task_key}`,
-                      <TaskCardV2
-                        icon={CATEGORY_ICON[row.category]}
-                        late
-                        onCheck={() => completeWithUndo(row, row.title)}
-                        title={row.title}
-                        description={row.detail ?? undefined}
-                        onOpen={row.href ? () => navigate(row.href!) : undefined}
-                        tags={
-                          <>
-                            <TagV2 tone="neutral">{CATEGORY_LABEL[row.category]}</TagV2>
-                            <TagV2 tone="rose">Atrasada</TagV2>
-                          </>
-                        }
-                        meta={<MetaChipV2 icon={CalendarDays}>{`Del ${fmtDay(row.first_seen_on)}`}</MetaChipV2>}
-                        actions={
-                          row.href ? (
-                            <PillButtonV2
-                              onClick={() => {
-                                missions.complete(row)
-                                navigate(row.href!)
-                              }}
-                            >
-                              Abrir
-                            </PillButtonV2>
-                          ) : undefined
-                        }
-                      />,
-                    ),
-                  )}
                 {show('turnos')
                   ? nutri.tomorrow.map((a) =>
                       T(
@@ -1113,201 +705,14 @@ export function DashboardV2Page() {
                     )
                   : null}
 
-                {show('semana')
-                  ? weekly.map((r) => {
-                      const c = WEEKLY_COPY[r.id]!
-                      const key = missionKeys.weekly(r.id)
-                      if (!isOpen(key)) return null
-                      return (
-                        T(`semana-${r.id}`, <TaskCardV2
-                          icon={Megaphone}
-                          {...missionCard(key)}
-                          title={c.title}
-                          description={c.meta}
-                          tags={<TagV2 tone="neutral">Aviso de la semana</TagV2>}
-                          meta={<MetaChipV2 icon={CalendarDays}>Hoy</MetaChipV2>}
-                          actions={
-                            <>
-                              {missionsOn ? null : (
-                                <PillButtonV2 icon={Check} onClick={() => markWeeklyDone(r.id)} title="Sacarlo por hoy">
-                                  Listo
-                                </PillButtonV2>
-                              )}
-                              <PillButtonV2
-                                primary
-                                onClick={() => {
-                                  complete(key)
-                                  navigate(c.href)
-                                }}
-                              >
-                                {c.cta}
-                              </PillButtonV2>
-                            </>
-                          }
-                        />)
-                      )
-                    })
-                  : null}
-
-                {show('semana')
-                  ? mealPlansEnding.map(({ m, days }) => {
-                      const key = missionKeys.mealPlan(m.id)
-                      if (!isOpen(key)) return null
-                      const who = m.student?.full_name ?? 'Alumno'
-                      return T(
-                        key,
-                        <TaskCardV2
-                          {...missionCard(key)}
-                          urgent={days <= 0}
-                          title={`Plan de alimentación de ${who}`}
-                          mark={<AvatarV2 name={who} path={photo(who)} />}
-                          description={`«${m.title}». ${days < 0 ? `Venció hace ${-days} ${days === -1 ? 'día' : 'días'}` : days === 0 ? 'Vence hoy' : days === 1 ? 'Vence mañana' : `Vence en ${days} días`}: armá el que sigue.`}
-                          onOpen={() => navigate(`/students/${m.student_id}`)}
-                          tags={
-                            <>
-                              <TagV2 tone="neutral">Alimentación</TagV2>
-                              {days <= 0 ? <TagV2 tone="rose">{days < 0 ? 'Vencido' : 'Vence hoy'}</TagV2> : null}
-                              {overdueTag(key)}
-                            </>
-                          }
-                          meta={<MetaChipV2 icon={UtensilsCrossed}>{fmtDay(m.end_date.slice(0, 10))}</MetaChipV2>}
-                          actions={
-                            <PillButtonV2
-                              primary
-                              onClick={() => {
-                                complete(key)
-                                navigate('/nutrition/planning')
-                              }}
-                            >
-                              Armar el que sigue
-                            </PillButtonV2>
-                          }
-                        />,
-                      )
-                    })
-                  : null}
-
-                {show('feedback')
-                  ? devolutions.map((d) => {
-                      const key = missionKeys.devolution(d.id)
-                      if (!isOpen(key)) return null
-                      return T(
-                        key,
-                        <TaskCardV2
-                          {...missionCard(key)}
-                          title={
-                            <>
-                              {d.student.full_name}{' '}
-                              <span className="font-normal text-ink-secondary">
-                                {d.week_number ? `terminó su semana ${d.week_number}` : 'terminó su semana'} · le toca tu devolución
-                              </span>
-                            </>
-                          }
-                          mark={<AvatarV2 name={d.student.full_name} path={photo(d.student.full_name)} />}
-                          description={`Avisó desde su link el ${fmtDay(d.created_at.slice(0, 10))}. Su chequeo de la semana está en la ficha → Progreso.`}
-                          onOpen={() => navigate(`/students/${d.student_id}`)}
-                          tags={
-                            <>
-                              <TagV2 tone="neutral">Progreso</TagV2>
-                              {overdueTag(key)}
-                            </>
-                          }
-                          actions={
-                            <PillButtonV2
-                              primary
-                              onClick={() => {
-                                complete(key)
-                                navigate(`/students/${d.student_id}`)
-                              }}
-                            >
-                              Ver su progreso
-                            </PillButtonV2>
-                          }
-                        />,
-                      )
-                    })
-                  : null}
-
-                {show('feedback')
-                  ? closing.map(({ student, st }) => {
-                      const key = missionKeys.closing(student.id, st.submittedAt)
-                      if (!isOpen(key)) return null
-                      return T(
-                        key,
-                        <TaskCardV2
-                          {...missionCard(key)}
-                          urgent
-                          title={
-                            <>
-                              {student.full_name}{' '}
-                              <span className="font-normal text-ink-secondary">{st.finished ? 'cerró su mes' : 'está en su última semana'} · armá la que sigue</span>
-                            </>
-                          }
-                          mark={<AvatarV2 name={student.full_name} path={photo(student.full_name)} />}
-                          description={`Avisó desde su link${st.submittedAt ? ` el ${fmtDay(st.submittedAt.slice(0, 10))}` : ''}.`}
-                          onOpen={() => navigate(`/students/${student.id}`)}
-                          tags={
-                            <>
-                              <TagV2 tone="neutral">Rutina</TagV2>
-                              <TagV2 tone="rose">{st.finished ? 'Cerró el mes' : 'Última semana'}</TagV2>
-                              {overdueTag(key)}
-                            </>
-                          }
-                          actions={
-                            <PillButtonV2
-                              primary
-                              onClick={() => {
-                                complete(key)
-                                navigate(`/students/${student.id}`)
-                              }}
-                            >
-                              Abrir ficha
-                            </PillButtonV2>
-                          }
-                        />,
-                      )
-                    })
-                  : null}
-
-
-                {show('feedback') && trains && routines.without.length && isOpen(missionKeys.without) ? (
-                  T('rutinas-without', <TaskCardV2
-                    icon={Users}
-                    {...missionCard(missionKeys.without)}
-                    title={`${routines.without.length} ${routines.without.length === 1 ? 'alumno' : 'alumnos'} sin rutina activa`}
-                    description={names(routines.without)}
-                    onOpen={() => navigate('/students')}
-                    tags={
-                      <>
-                        <TagV2 tone="neutral">Rutina</TagV2>
-                        {overdueTag(missionKeys.without)}
-                      </>
-                    }
-                    meta={<MetaChipV2 icon={Users}>{`${withRoutine}/${routineTotal} con rutina`}</MetaChipV2>}
-                    actions={
-                      <PillButtonV2
-                        onClick={() => {
-                          complete(missionKeys.without)
-                          navigate('/students')
-                        }}
-                      >
-                        Ver alumnos
-                      </PillButtonV2>
-                    }
-                  />)
-                ) : null}
-
                 {show('cobros')
                   ? payItems.map((r) => {
                       const debt = Math.max(0, r.expected - r.paid)
                       const isToday = r.timing === 'hoy'
                       const overdue = r.reminder === 'overdue'
-                      const key = missionKeys.cobro(r)
-                      if (!isOpen(key)) return null
                       return (
                         T(`cobro-${r.studentId}`, <TaskCardV2
-                          {...missionCard(key)}
-                          late={!isToday || (missionsOn && missions.stateOf(key).overdue)}
+                          late={!isToday}
                           title={r.fullName}
                           mark={<AvatarV2 name={r.fullName} path={photo(r.fullName)} />}
                           onOpen={() => navigate(isNutri ? `/nutrition/${r.studentId}` : `/students/${r.studentId}`)}
@@ -1324,7 +729,6 @@ export function DashboardV2Page() {
                               <TagV2 tone={isToday ? 'butter' : r.state === 'vencido' ? 'lavender' : 'rose'}>
                                 {isToday ? 'Paga hoy' : r.state === 'vencido' ? 'Vencido' : 'Falta pagar'}
                               </TagV2>
-                              {overdueTag(key)}
                             </>
                           }
                           meta={
@@ -1336,20 +740,14 @@ export function DashboardV2Page() {
                           actions={
                             <>
                               <PillButtonV2
-                                onClick={() => {
-                                  complete(key)
-                                  void dismiss(r)
-                                }}
+                                onClick={() => void dismiss(r)}
                                 icon={CheckCheck}
                                 title="Ya le avisé: sacarlo de la lista sin mandar nada"
                               />
                               <PillButtonV2
                                 primary
                                 icon={WhatsAppIcon}
-                                onClick={() => {
-                                  complete(key)
-                                  void remind(r)
-                                }}
+                                onClick={() => void remind(r)}
                               >
                                 Recordar
                               </PillButtonV2>
@@ -1372,58 +770,6 @@ export function DashboardV2Page() {
               </div>
               </div>
             )}
-            {doneToday.length ? (
-              <div className="mt-3">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setDoneOpen((v) => !v)}
-                  aria-expanded={doneOpen}
-                  className="rounded-full text-xs font-medium text-ink-muted"
-                >
-                  <ChevronDown className={`h-3.5 w-3.5 transition-transform ${doneOpen ? '' : '-rotate-90'}`} />
-                  Hechas hoy · {doneToday.length}
-                </Button>
-                {doneOpen ? (
-                <ul className="mt-1 space-y-0.5">
-                  <AnimatePresence initial={false}>
-                    {doneToday.map((row) => (
-                      <motion.li
-                        key={row.task_key}
-                        layout
-                        initial={{ opacity: 0, y: -6 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, height: 0 }}
-                        className="flex items-center gap-3 rounded-xl px-3 py-2"
-                      >
-                        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-ink-primary/80 text-surface-card">
-                          <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
-                        </span>
-                        <span className="min-w-0 flex-1 truncate text-[13px] text-ink-secondary line-through decoration-ink-muted/60">
-                          {row.title}
-                        </span>
-                        <span className="hidden shrink-0 text-[11.5px] text-ink-muted sm:inline">{CATEGORY_LABEL[row.category]}</span>
-                        {row.completed_at ? (
-                          <span className="shrink-0 text-2xs tabular-nums text-ink-muted" title="Hora en que la tildaste">
-                            {format(new Date(row.completed_at), 'HH:mm')}
-                          </span>
-                        ) : null}
-                        <button
-                          type="button"
-                          onClick={() => void undoMission(row)}
-                          className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-[12px] text-ink-muted transition-colors hover:bg-surface-elevated hover:text-ink-primary"
-                          title="Volver a pendiente"
-                        >
-                          <RotateCcw className="h-3 w-3" /> Deshacer
-                        </button>
-                      </motion.li>
-                    ))}
-                  </AnimatePresence>
-                </ul>
-                ) : null}
-              </div>
-            ) : null}
 
             {/* Compu, nutricionista: los números del mes a la vista, debajo de lo de hoy. */}
             {isNutri ? (
@@ -1435,12 +781,8 @@ export function DashboardV2Page() {
           </section>
 
           <aside className="space-y-4 max-lg:contents">
-            {/* Feedback nov24 (punto 5): tareas propias del entrenador, aparte de «Para hoy» y los avisos. */}
-            {user && trains && !isNutri ? (
-              <TrainerTasksPanelV2 ownerId={user.id} students={students} onOpenStudent={(sid) => navigate(`/students/${sid}`)} />
-            ) : null}
             <CardV2
-              // En el celu: para la nutricionista la agenda va primero; para el entrenador, «Para hoy».
+              // En el celu, para la nutricionista la agenda va primero.
               className={isNutri ? 'max-lg:order-first' : undefined}
               title={selectedDay === todayIndex ? 'Turnos de hoy' : `Turnos del ${format(new Date(weekStart.getTime() + selectedDay * DAY_MS), 'EEEE d', { locale: es })}`}
               action={
@@ -1519,7 +861,6 @@ export function DashboardV2Page() {
             {/* Compu: los números del mes debajo de los turnos (la nutricionista los tiene a la izquierda). */}
             {isNutri ? null : (
               <div className="hidden lg:block">
-                {liveTile ? <div className="mb-4 empty:hidden">{liveTile}</div> : null}
                 <SectionTitleV2>Este mes</SectionTitleV2>
                 {monthStripV2}
               </div>
@@ -1566,7 +907,6 @@ export function DashboardV2Page() {
 
         {/* Los números del mes: después de lo de hoy. */}
         <section className="mt-10 lg:hidden">
-          {liveTile ? <div className="mb-6 empty:hidden">{liveTile}</div> : null}
           <SectionTitleV2>Este mes</SectionTitleV2>
         {/* Celu: los tres números en una franja. */}
         <div className="md:hidden">
@@ -1575,18 +915,6 @@ export function DashboardV2Page() {
 
         {/* Números del mes, cada uno con su avance. */}
         <div className="hidden gap-3 md:grid md:grid-cols-3">
-          {trains ? (
-            <PulseCardV2
-              icon={MessageSquare}
-              tone="lavender"
-              title="Cerraron la semana"
-              value={devolutionsQ.isPending || loading ? null : weekClosers}
-              suffix={`/ ${students.length}`}
-              caption="Avisaron desde su link en los últimos 8 días"
-              progress={students.length ? weekClosers / students.length : undefined}
-              onClick={() => navigate('/students')}
-            />
-          ) : (
             <PulseCardV2
               icon={CalendarClock}
               tone="sky"
@@ -1595,15 +923,12 @@ export function DashboardV2Page() {
               caption={appointmentsToday[0] ? `El próximo a las ${fmtTime(appointmentsToday[0].starts_at)}` : 'Agenda libre'}
               onClick={() => navigate('/appointments')}
             />
-          )}
           <PulseCardV2
             icon={Users}
             tone="mint"
-            title={trains ? 'Con rutina activa' : role === 'nutritionist' ? 'Pacientes activos' : 'Alumnos activos'}
-            value={loading || (trains && routinesQ.isPending) ? null : trains ? withRoutine : students.length}
-            suffix={trains ? `/ ${routineTotal}` : undefined}
-            caption={trains ? (routines.without.length ? `${routines.without.length} sin rutina` : 'Todos con rutina') : 'En seguimiento'}
-            progress={trains && routineTotal ? withRoutine / routineTotal : undefined}
+            title={isNutri ? 'Pacientes activos' : 'Alumnos activos'}
+            value={loading ? null : students.length}
+            caption="En seguimiento"
             onClick={() => navigate(role === 'nutritionist' ? '/nutrition' : '/students')}
           />
           {handlesMoney ? (
@@ -1629,16 +954,9 @@ export function DashboardV2Page() {
         {/* Lo que el Inicio anterior también mostraba y se resuelve desde acá. */}
         <div className="mt-10 space-y-4">
           {handlesMoney ? <PriceIncreaseNotice /> : null}
-          {role === 'admin' || role === 'trainer' ? <WebIntakeAccessRequestsPanel variant="dashboard" /> : null}
-          {trains ? null : (
-            <button
-              type="button"
-              onClick={() => navigate('/dashboard/completo')}
-              className="text-[13px] text-ink-muted underline-offset-4 hover:text-ink-primary hover:underline sm:hidden"
-            >
-              Ver estadísticas del mes
-            </button>
-          )}
+          <Button type="button" variant="ghost" size="sm" className="text-ink-muted sm:hidden" onClick={() => navigate('/dashboard/completo')}>
+            Ver estadísticas del mes
+          </Button>
         </div>
       </PageV2>
     </MotionConfig>

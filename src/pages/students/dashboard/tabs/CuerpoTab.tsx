@@ -73,7 +73,7 @@ export function CuerpoTab({ ctx }: { ctx: DashCtx }) {
               Adherencia y digestión:{' '}
               {sym ? `${fmtDay(sym.date)} · adherencia ${sym.adherence ?? '–'}/5 · malestar ${sym.discomfort ?? '–'}/10${sym.notes ? ` · ${sym.notes}` : ''}` : 'sin registros'}
             </li>
-            <li>Fotos de progreso: {b.photos}</li>
+            <li>Fotos de progreso: {b.photos} (abajo)</li>
           </ul>
         </Panel>
       </div>

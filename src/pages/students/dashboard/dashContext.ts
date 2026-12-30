@@ -1,6 +1,8 @@
 import type { DashCore, RoutineVolume, TrainingDetail } from '@/lib/studentDashboard/load'
 import type { DailyMetric, DashPeriod, PeriodWindow } from '@/lib/studentDashboard/metrics'
 import type { VolumeData } from '@/lib/volume/volumeData'
+import type { StudentTab } from '@/lib/students/studentHref'
+import { BarChart3, CalendarRange, Dumbbell, HeartPulse, History, LayoutDashboard, NotebookPen, Salad, UserRound, type LucideIcon } from 'lucide-react'
 
 /** Lo que comparten las pestañas del dashboard por alumno. */
 export interface DashCtx {
@@ -20,19 +22,21 @@ export interface DashCtx {
   detail: TrainingDetail | undefined
   volume: { data: VolumeData; focus: RoutineVolume | null; previous: RoutineVolume | null } | undefined
   openRoutine: (id: string) => void
+  /** Cambia de solapa dentro de la pantalla del alumno. */
+  goTo: (tab: StudentTab) => void
 }
 
-export type DashTab = 'resumen' | 'rutina' | 'bienestar' | 'fuerza' | 'cuerpo' | 'linea' | 'cierre' | 'datos'
-
-export const DASH_TABS: { value: DashTab; label: string }[] = [
-  { value: 'resumen', label: 'Resumen' },
-  { value: 'rutina', label: 'Rutina' },
-  { value: 'bienestar', label: 'Bienestar' },
-  { value: 'fuerza', label: 'Fuerza y volumen' },
-  { value: 'cuerpo', label: 'Cuerpo y nutrición' },
-  { value: 'linea', label: 'Línea de tiempo' },
-  { value: 'cierre', label: 'Notas y cierre' },
-  { value: 'datos', label: 'Datos del alumno' },
+/** Orden fijo de las solapas (el mismo de `STUDENT_TABS`). */
+export const DASH_TABS: { value: StudentTab; label: string; icon: LucideIcon }[] = [
+  { value: 'resumen', label: 'Resumen', icon: LayoutDashboard },
+  { value: 'rutina', label: 'Rutina', icon: Dumbbell },
+  { value: 'calendario', label: 'Calendario', icon: CalendarRange },
+  { value: 'bienestar', label: 'Bienestar', icon: HeartPulse },
+  { value: 'fuerza', label: 'Fuerza y volumen', icon: BarChart3 },
+  { value: 'cuerpo', label: 'Cuerpo y nutrición', icon: Salad },
+  { value: 'linea', label: 'Línea de tiempo', icon: History },
+  { value: 'cierre', label: 'Notas y cierre', icon: NotebookPen },
+  { value: 'datos', label: 'Datos del alumno', icon: UserRound },
 ]
 
 /** Semana de la rutina en foco que corresponde a la ventana (o la de hoy, o la última). */

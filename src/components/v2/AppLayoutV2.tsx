@@ -1,3 +1,4 @@
+import { useLayoutEffect } from 'react'
 import { MobileNav } from '@/components/layout/MobileNav'
 import { GlobalSearch } from '@/components/layout/GlobalSearch'
 import { AnimatedOutlet } from '@/components/layout/AnimatedOutlet'
@@ -5,12 +6,22 @@ import { SidebarProvider } from '@/contexts/SidebarContext'
 import { SidebarV2 } from './SidebarV2'
 import { ShortcutsHelpV2 } from './ShortcutsHelpV2'
 import { TrainingAlertsWatcherV2 } from '@/components/dashboard/TrainingAlertsWatcherV2'
+import { canSeeTraining } from '@/config/navigation'
+import { useAuthStore } from '@/stores/authStore'
 
 /**
  * Marco de la v2: lienzo gris con la barra lateral y el contenido en un panel blanco con borde,
  * que es el que scrollea (en el celu, pantalla completa con la barra inferior de siempre).
  */
 export function AppLayoutV2() {
+  const pro = canSeeTraining(useAuthStore((s) => s.profile?.role))
+  // Negro y naranja solo en la app del entrenador (ver `ui-pro` en index.css). En <html> para que lo tomen
+  // también los menús y ventanas que se dibujan fuera de este marco.
+  useLayoutEffect(() => {
+    const root = document.documentElement
+    root.classList.toggle('ui-pro', pro)
+    return () => root.classList.remove('ui-pro')
+  }, [pro])
   return (
     <SidebarProvider>
       <div className="flex min-h-screen bg-[rgb(var(--v2-canvas))]">

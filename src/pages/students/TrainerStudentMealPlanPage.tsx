@@ -68,7 +68,7 @@ export function TrainerStudentMealPlanPage() {
       <div className="pb-24 lg:pb-10 px-4">
         <Header title="Plan" />
         <p className="text-sm text-ink-muted mt-6">No encontramos este plan.</p>
-        <Button variant="secondary" className="mt-4" onClick={() => navigate(studentId ? `/students/${studentId}` : '/students')}>
+        <Button variant="secondary" className="mt-4" onClick={() => navigate(studentId ? `/students/${studentId}?solapa=cuerpo` : '/students')}>
           Volver al alumno
         </Button>
       </div>
@@ -112,7 +112,7 @@ export function TrainerStudentMealPlanPage() {
               variant="ghost"
               size="sm"
               icon={<ArrowLeft className="h-4 w-4" />}
-              onClick={() => navigate(studentId ? `/students/${studentId}` : '/students')}
+              onClick={() => navigate(studentId ? `/students/${studentId}?solapa=cuerpo` : '/students')}
             >
               Alumno
             </Button>
