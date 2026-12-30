@@ -173,7 +173,7 @@ export function ExercisePicker({
       <div className="flex flex-wrap items-center gap-2 border-b border-surface-border px-4 py-2.5">
         {onPastePreset ? (
           <Button variant="secondary" size="sm" onClick={onPastePreset}>
-            <Boxes className="h-3.5 w-3.5" aria-hidden /> Pegar circuito o preestablecido
+            <Boxes className="h-3.5 w-3.5" aria-hidden /> Mis circuitos
           </Button>
         ) : null}
         {withMethods ? (

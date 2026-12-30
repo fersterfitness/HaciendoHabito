@@ -229,12 +229,13 @@ export type NavV2 = { main: NavItem[]; more: NavItem[] }
 
 /** En la v2 las rutinas se ven desde la ficha del alumno (pestaña Rutina): no hay sección aparte. */
 const V2_STUDENTS: NavItem = { label: 'Alumnos', href: '/students', icon: Users, hint: 'Fichas, rutinas y pagos', alsoMatch: ['/routines'] }
-/** Feedback nov3: «Consultas semanales» se fue a la ficha del alumno (Progreso); en su lugar queda Recursos. */
+/** Feedback nov3: «Consultas semanales» se fue a la ficha del alumno (Progreso); queda Recursos, junto con «Saliendo de contexto». */
 const V2_FEEDBACK: NavItem = {
-  label: 'Recursos',
+  label: 'Mensajes',
   href: '/resources',
   icon: Send,
-  hint: 'Plantillas y avisos para mandar',
+  hint: 'Recursos, avisos y Saliendo de contexto',
+  alsoMatch: ['/contexto'],
 }
 const V2_MONITOR: NavItem = { label: 'Monitor de entrenamiento', shortLabel: 'Monitor', href: '/monitor', icon: Activity, hint: 'Quién entrena ahora y cómo va el día' }
 const V2_EXERCISES: NavItem = {
@@ -244,7 +245,6 @@ const V2_EXERCISES: NavItem = {
   icon: BookOpen,
   hint: 'Catálogo y métodos',
 }
-const V2_CONTEXT: NavItem = { label: 'Saliendo de contexto', shortLabel: 'Contexto', href: '/contexto', icon: Coffee, hint: 'Pregunta de los miércoles' }
 
 const V2_MARKETPLACE: NavItem = { label: 'Marketplace', shortLabel: 'Marketplace', href: '/mi-pagina', icon: Store, hint: 'Tu página, planes y solicitudes' }
 
@@ -288,7 +288,6 @@ export function getNavV2(role: AppRole | undefined): NavV2 {
         ...NAV_NUTRITION_FOOD,
         NAV_MEAL_PLANS_TRAINER,
         V2_EXERCISES,
-        V2_CONTEXT,
         V2_MARKETPLACE,
       ],
     }
@@ -303,7 +302,7 @@ export function getNavV2(role: AppRole | undefined): NavV2 {
       V2_FEEDBACK,
       { ...finance!, hint: 'Cobros y gastos' },
     ],
-    more: [V2_EXERCISES, { ...NAV_MEAL_PLANS_TRAINER, hint: 'Planes para tus alumnos' }, V2_CONTEXT, V2_MARKETPLACE],
+    more: [V2_EXERCISES, { ...NAV_MEAL_PLANS_TRAINER, hint: 'Planes para tus alumnos' }, V2_MARKETPLACE],
   }
 }
 

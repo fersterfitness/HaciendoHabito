@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react'
 import { Coffee } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { Header } from '@/components/layout/Header'
+import { MessagesTabsV2 } from '@/components/v2/MessagesTabsV2'
+import { IS_V2 } from '@/lib/uiVersion'
 import { Button } from '@/components/ui/Button'
 import { Textarea } from '@/components/ui/Input'
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon'
@@ -26,7 +28,12 @@ export function OffContextPage() {
 
   return (
     <div>
-      <Header title="Saliendo de contexto" />
+      <Header title={IS_V2 ? 'Mensajes' : 'Saliendo de contexto'} />
+      {IS_V2 ? (
+        <div className="px-4 pt-4 lg:px-6">
+          <MessagesTabsV2 />
+        </div>
+      ) : null}
       <div className="max-w-2xl space-y-5 px-4 py-6 lg:px-6">
         {wednesday ? (
           <p className="rounded-xl hh-alert hh-alert-warning px-3 py-2 text-sm font-medium text-amber-800 dark:text-amber-200">

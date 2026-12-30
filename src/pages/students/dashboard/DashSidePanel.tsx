@@ -3,6 +3,8 @@ import { Check, Plus, Settings2, Trash2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { Button } from '@/components/ui/Button'
 import { AvatarV2 } from '@/components/v2/ui'
+import { ymdLocal } from '@/data/dailyTasks'
+import { fmtDay } from '@/lib/dashboard/homeFormat'
 import { addTrainerTask, deleteTrainerTask, fetchTrainerTasks, setTrainerTaskDone, type TrainerTask } from '@/lib/dashboard/trainerTasks'
 import { controlSmClassName } from '@/lib/formControlClasses'
 import { muscleLabel } from '@/lib/routine/dailyCheckin'
@@ -190,6 +192,7 @@ function ThresholdsForm({ value, onChange }: { value: TrafficThresholds; onChang
 function StudentTasks({ ownerId, studentId }: { ownerId: string; studentId: string }) {
   const [tasks, setTasks] = useState<TrainerTask[] | null>(null)
   const [text, setText] = useState('')
+  const [due, setDue] = useState('')
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
@@ -204,9 +207,10 @@ function StudentTasks({ ownerId, studentId }: { ownerId: string; studentId: stri
     if (!text.trim()) return
     setBusy(true)
     try {
-      const t = await addTrainerTask(ownerId, text, studentId)
+      const t = await addTrainerTask(ownerId, text, studentId, due || null)
       setTasks((prev) => [...(prev ?? []), t])
       setText('')
+      setDue('')
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'No se pudo guardar')
     } finally {
@@ -257,7 +261,14 @@ function StudentTasks({ ownerId, studentId }: { ownerId: string; studentId: stri
               >
                 {t.done_at ? <Check className="h-3 w-3" /> : null}
               </Button>
-              <span className={cn('min-w-0 flex-1 text-xs', t.done_at ? 'text-ink-muted line-through' : 'text-ink-primary')}>{t.text}</span>
+              <span className={cn('min-w-0 flex-1 text-xs', t.done_at ? 'text-ink-muted line-through' : 'text-ink-primary')}>
+                {t.text}
+                {!t.done_at && (t.due_on || t.started_at) ? (
+                  <span className={cn('block text-2xs tabular-nums', t.due_on && t.due_on < ymdLocal(new Date()) ? 'text-status-expired' : 'text-ink-muted')}>
+                    {[t.started_at ? 'En progreso' : '', t.due_on ? `${t.due_on < ymdLocal(new Date()) ? 'Venció' : 'Vence'} el ${fmtDay(t.due_on)}` : ''].filter(Boolean).join(' · ')}
+                  </span>
+                ) : null}
+              </span>
               <Button type="button" variant="ghost" size="iconSm" aria-label="Borrar tarea" onClick={() => void remove(t)} className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100">
                 <Trash2 className="h-3.5 w-3.5" />
               </Button>
@@ -268,13 +279,14 @@ function StudentTasks({ ownerId, studentId }: { ownerId: string; studentId: stri
       )}
       {tasks !== null ? (
         <form
-          className="mt-2 flex gap-2"
+          className="mt-2 flex flex-wrap gap-2"
           onSubmit={(e) => {
             e.preventDefault()
             void add()
           }}
         >
-          <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Nueva tarea" maxLength={300} className={cn(controlSmClassName, 'min-w-0 flex-1')} />
+          <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Nueva tarea" maxLength={300} className={cn(controlSmClassName, 'min-w-0 basis-full')} />
+          <input type="date" value={due} onChange={(e) => setDue(e.target.value)} aria-label="Fecha límite (opcional)" title="Fecha límite (opcional)" className={cn(controlSmClassName, 'min-w-0 flex-1')} />
           <Button type="submit" size="sm" variant="secondary" disabled={busy || !text.trim()} aria-label="Agregar tarea">
             <Plus className="h-3.5 w-3.5" />
           </Button>

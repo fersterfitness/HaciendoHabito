@@ -96,8 +96,11 @@ export const PAYMENT_REMINDER_DAYS = 5
 const noon = (d: string) => new Date(`${d}T12:00:00`)
 const daysBetween = (from: string, to: string) => Math.round((noon(to).getTime() - noon(from).getTime()) / 86_400_000)
 
-/** Próxima fecha que falta pagar. Un pago de hasta 5 días antes cuenta para esa fecha. */
-function nextDue(p: StudentExtras['payment'], todayYmd: string): string | null {
+/**
+ * Próxima fecha que falta pagar. Un pago de hasta 5 días antes cuenta para esa fecha. Si quedó sin pagar la del mes
+ * pasado, es esa: solo cuando consta que ya venía pagando o que el plan había empezado.
+ */
+export function nextPaymentDue(p: StudentExtras['payment'], todayYmd: string): string | null {
   const paid = p.last_paid_on ?? null
   const covered = (due: string, from: string) => paid != null && paid >= from && daysBetween(paid, due) < 32
   const early = (due: string) => {
@@ -109,11 +112,12 @@ function nextDue(p: StudentExtras['payment'], todayYmd: string): string | null {
   const day = p.day_to ?? p.day_from
   if (day == null) return null
   const today = noon(todayYmd)
-  for (const add of [0, 1]) {
+  for (const add of [-1, 0, 1]) {
     const y = today.getFullYear()
     const m = today.getMonth() + add
     const due = ymd(new Date(y, m, Math.min(day, new Date(y, m + 1, 0).getDate()), 12))
     if (p.plan_since && due < p.plan_since) continue
+    if (add < 0 && !paid && !p.plan_since) continue
     // Cualquier cobro del mes cuenta (como en Finanzas), y también uno adelantado a fin del mes anterior.
     const monthStart = `${due.slice(0, 7)}-01`
     if (!covered(due, early(due) < monthStart ? early(due) : monthStart) && !(add === 0 && p.paid_this_month)) return due
@@ -122,7 +126,7 @@ function nextDue(p: StudentExtras['payment'], todayYmd: string): string | null {
 }
 
 function plannedPaymentNotice(p: StudentExtras['payment'], todayYmd: string): PaymentNotice | null {
-  const due = nextDue(p, todayYmd)
+  const due = nextPaymentDue(p, todayYmd)
   if (!due) return null
   const left = daysBetween(todayYmd, due)
   if (left > PAYMENT_REMINDER_DAYS) return null

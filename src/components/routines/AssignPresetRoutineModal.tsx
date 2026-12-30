@@ -109,7 +109,7 @@ export function AssignPresetRoutineModal({
 
   return (
     <Modal open onClose={onClose} size="md" bare className="p-4">
-    <p className="text-3xs font-semibold text-ink-muted">Rutinas preestablecidas</p>
+    <p className="text-3xs font-semibold text-ink-muted">Rutinas modelo</p>
     <h3 className="mt-1 text-sm font-semibold text-ink-primary">Asignar a {studentName}</h3>
     <p className="mt-1 text-2xs text-ink-secondary">
       Elegí macrociclo → mesociclo → rutina → variante. El objetivo se copia al asignar.
@@ -118,7 +118,7 @@ export function AssignPresetRoutineModal({
       <ListSkeleton className="py-4" />
     ) : items.length === 0 ? (
       <p className="py-6 text-sm text-ink-muted">
-        Todavía no hay variantes. Guardá una desde el detalle de una rutina ({IS_V2 ? 'Ejercicios y circuitos' : 'Base de datos'} → Preestablecidas).
+        Todavía no hay variantes. Guardá una desde el detalle de una rutina ({IS_V2 ? 'Ejercicios y circuitos' : 'Base de datos'} → Rutinas modelo).
       </p>
     ) : (
       <div className="mt-4 space-y-3">

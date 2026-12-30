@@ -11,6 +11,7 @@ import { useWebPlanPrices } from '@/data/priceIncrease'
 import { priorityOf } from '@/lib/dashboard/board'
 import { eventsOn, monthGrid, weekdaysOf, type CalendarEvent, type CalendarLayer } from '@/lib/dashboard/workCalendar'
 import { NOTICE_LABEL, type Notice } from '@/lib/dashboard/notices'
+import type { TrainerTask } from '@/lib/dashboard/trainerTasks'
 import { fmtDay } from '@/lib/dashboard/homeFormat'
 import { buildPaymentBoard, webPlanPriceMap } from '@/lib/finance/studentPayments'
 import { studentHref } from '@/lib/students/studentHref'
@@ -34,6 +35,7 @@ export interface UndatedItem {
   title: string
   student: { id: string; name: string; avatar: string | null } | null
   href: string | null
+  taskId?: string
 }
 
 /**
@@ -45,17 +47,22 @@ export function WorkCalendar({
   data,
   notices,
   undated,
+  tasks,
   day,
   onDay,
   onGo,
+  onTask,
 }: {
   ownerId: string
   data: TrainerToday
   notices: Notice[]
   undated: UndatedItem[]
+  /** Tareas propias sin hacer. */
+  tasks: TrainerTask[]
   day: string
   onDay: (ymd: string) => void
   onGo: (href: string) => void
+  onTask: (id: string) => void
 }) {
   const [month, setMonth] = useState(() => startOfMonth(parseISO(day)))
   const [off, setOff] = useState<Set<CalendarLayer>>(new Set())
@@ -138,6 +145,22 @@ export function WorkCalendar({
         priority: priorityOf(r.dueDate, todayKey),
       })
     }
+    for (const t of tasks) {
+      if (!t.due_on) continue
+      const student = who(t.student_id)
+      one({
+        id: `tarea:${t.id}`,
+        layer: 'tareas',
+        start: t.due_on,
+        time: null,
+        title: t.text,
+        detail: [t.started_at ? 'En progreso' : 'Tarea mía', student?.name].filter(Boolean).join(' · '),
+        student,
+        href: null,
+        priority: priorityOf(t.due_on, todayKey),
+        taskId: t.id,
+      })
+    }
     for (const m of mealPlans.data ?? []) {
       const student = who(m.student_id)
       if (!student) continue
@@ -192,7 +215,7 @@ export function WorkCalendar({
       }
     }
     return out
-  }, [appointments.data, mealPlans.data, incomes.data, prices.data, students, byId, lastWeeks, notices, days, from, to, month, today, todayKey])
+  }, [appointments.data, mealPlans.data, incomes.data, prices.data, students, byId, lastWeeks, notices, tasks, days, from, to, month, today, todayKey])
 
   const visible = events.filter((e) => !off.has(e.layer))
   const agenda = eventsOn(visible, day)
@@ -320,6 +343,11 @@ export function WorkCalendar({
                     <p className="break-words text-sm text-ink-primary">{e.title}</p>
                     {e.detail ? <p className="line-clamp-3 break-words text-xs text-ink-secondary">{e.detail}</p> : null}
                     <div className="mt-1 flex gap-1.5">
+                      {e.taskId ? (
+                        <Button type="button" size="sm" variant="ghost" className="-ml-3 text-brand-primary" onClick={() => onTask(e.taskId!)}>
+                          Editar o cambiar fecha
+                        </Button>
+                      ) : null}
                       {e.href ? (
                         <Button type="button" size="sm" variant="ghost" className="-ml-3 text-brand-primary" onClick={() => onGo(e.href!)}>
                           {e.layer === 'turnos' ? 'Ver en Turnos' : e.href.startsWith('/routines/') ? 'Abrir rutina' : 'Abrir'}
@@ -352,9 +380,9 @@ export function WorkCalendar({
                     <p className="line-clamp-2 break-words text-xs text-ink-primary">{u.title}</p>
                     <p className="truncate text-2xs text-ink-muted">{[u.tag, u.student?.name].filter(Boolean).join(' · ')}</p>
                   </div>
-                  {u.href ? (
-                    <Button type="button" size="sm" variant="ghost" onClick={() => onGo(u.href!)}>
-                      Abrir
+                  {u.taskId || u.href ? (
+                    <Button type="button" size="sm" variant="ghost" onClick={() => (u.taskId ? onTask(u.taskId) : onGo(u.href!))}>
+                      {u.taskId ? 'Poner fecha' : 'Abrir'}
                     </Button>
                   ) : null}
                 </li>

@@ -1,9 +1,9 @@
 import { useMemo } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
-import { addTrainerTask, deleteTrainerTask, fetchTrainerTasks, setTrainerTaskDone, splitTrainerTasks, type TrainerTask } from '@/lib/dashboard/trainerTasks'
+import { addTrainerTask, deleteTrainerTask, fetchTrainerTasks, setTrainerTaskDone, splitTrainerTasks, updateTrainerTask, type TrainerTask, type TrainerTaskPatch } from '@/lib/dashboard/trainerTasks'
 
-/** Tareas propias del entrenador (`trainer_tasks`): generales o de un alumno, con pendiente / hecha. */
+/** Tareas propias del entrenador (`trainer_tasks`): generales o de un alumno, con pendiente / en progreso / hecha. */
 export function useTrainerTasks(ownerId: string) {
   const qc = useQueryClient()
   const key = ['v2', 'trainer-tasks', ownerId]
@@ -19,9 +19,9 @@ export function useTrainerTasks(ownerId: string) {
     missing: q.data === null,
     pending,
     done,
-    async add(text: string, studentId: string | null): Promise<boolean> {
+    async add(text: string, studentId: string | null, dueOn: string | null): Promise<boolean> {
       try {
-        const t = await addTrainerTask(ownerId, text, studentId)
+        const t = await addTrainerTask(ownerId, text, studentId, dueOn)
         set((prev) => [...prev, t])
         return true
       } catch (e) {
@@ -35,6 +35,16 @@ export function useTrainerTasks(ownerId: string) {
         await setTrainerTaskDone(t.id, isDone)
       } catch (e) {
         fail(e, 'No se pudo guardar')
+      }
+    },
+    async update(t: TrainerTask, patch: TrainerTaskPatch): Promise<boolean> {
+      set((prev) => prev.map((x) => (x.id === t.id ? { ...x, ...patch } : x)))
+      try {
+        await updateTrainerTask(t.id, patch)
+        return true
+      } catch (e) {
+        fail(e, 'No se pudo guardar')
+        return false
       }
     },
     async remove(t: TrainerTask) {

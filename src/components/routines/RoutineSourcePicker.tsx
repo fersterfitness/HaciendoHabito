@@ -50,7 +50,7 @@ export function RoutineSourcePicker({
         ? r.student_name?.trim() || 'Sin nombre'
         : former
           ? `${former} (eliminado)`
-          : 'Preestablecidas'
+          : 'Rutinas modelo'
       if (q && !label.toLowerCase().includes(q) && !r.name.toLowerCase().includes(q)) continue
       if (!map.has(key)) map.set(key, { key, label, items: [] })
       map.get(key)!.items.push(r)

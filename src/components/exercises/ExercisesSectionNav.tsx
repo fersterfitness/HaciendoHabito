@@ -10,8 +10,8 @@ export function ExercisesSectionNav() {
       items={[
         { id: 'catalog', to: '/exercises', end: true, label: 'Catálogo', icon: BookOpen },
         { id: 'methods', to: '/exercises/methods', label: 'Métodos', icon: Layers },
-        { id: 'presets', to: '/exercises/presets', label: 'Circuitos', icon: Boxes },
-        { id: 'blueprints', to: '/exercises/blueprints', label: 'Preestablecidas', title: 'Rutinas preestablecidas', icon: Library },
+        { id: 'presets', to: '/exercises/presets', label: 'Mis circuitos', icon: Boxes },
+        { id: 'blueprints', to: '/exercises/blueprints', label: 'Rutinas modelo', title: 'Rutinas modelo', icon: Library },
       ]}
     />
   )

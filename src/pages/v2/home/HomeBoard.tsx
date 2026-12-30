@@ -104,9 +104,11 @@ function Card({ card: c }: { card: BoardCard }) {
   )
 }
 
+/** «En progreso» aparece cuando hay alguna empezada: vacía solo achicaría las demás. */
 const COLUMNS: { key: BoardColumn; title: string; empty: string }[] = [
   { key: 'hoy', title: 'Hoy / urgente', empty: 'Nada urgente. Buen momento para adelantar lo de la semana.' },
   { key: 'semana', title: 'Esta semana', empty: 'Nada pendiente para el resto de la semana.' },
+  { key: 'progreso', title: 'En progreso', empty: '' },
   { key: 'sin_fecha', title: 'Sin fecha · Mis tareas', empty: 'No tenés tareas anotadas. Escribí una acá arriba.' },
 ]
 
@@ -114,19 +116,26 @@ const COLUMN = 'flex w-[84vw] max-w-sm shrink-0 snap-start flex-col rounded-2xl 
 
 /**
  * Tablero del Inicio. En la compu cada columna tiene su propio desplazamiento; en el celu se pasa de una a otra
- * deslizando. No hay arrastrar y soltar: las fechas salen de los datos (un pago, un vencimiento) y mover la
- * tarjeta no cambiaría nada; lo que sí se guarda es marcarla como hecha.
+ * deslizando. No hay arrastrar y soltar: casi todas las fechas salen de los datos (un pago, un vencimiento) y mover
+ * la tarjeta no cambiaría nada. Las tareas propias cambian de estado y de fecha con sus botones, y queda guardado.
  */
 export function HomeBoard({ cards, done, filtered, newTask }: { cards: BoardCard[]; done: DoneItem[]; filtered: boolean; newTask: ReactNode }) {
   const [doneOpen, setDoneOpen] = useState(false)
+  const columns = COLUMNS.filter((c) => c.key !== 'progreso' || cards.some((x) => x.column === 'progreso'))
+  const four = columns.length === 4
   return (
     <div
       className={cn(
-        '-mx-4 flex snap-x snap-mandatory scroll-px-4 items-start gap-3 overflow-x-auto px-4 pb-2 scrollbar-hide lg:mx-0 lg:grid lg:snap-none lg:overflow-visible lg:px-0',
-        doneOpen ? 'lg:grid-cols-4' : 'lg:grid-cols-[repeat(3,minmax(0,1fr))_3rem]',
+        '-mx-4 flex snap-x snap-mandatory scroll-px-4 items-start gap-3 overflow-x-auto px-4 pb-2 scrollbar-hide lg:mx-0 lg:grid lg:snap-none lg:px-0',
+        !four && 'lg:overflow-visible',
+        four
+          ? cn('lg:overflow-x-auto', doneOpen ? 'lg:grid-cols-[repeat(5,minmax(15rem,1fr))]' : 'lg:grid-cols-[repeat(4,minmax(13rem,1fr))_3rem]')
+          : doneOpen
+            ? 'lg:grid-cols-4'
+            : 'lg:grid-cols-[repeat(3,minmax(0,1fr))_3rem]',
       )}
     >
-      {COLUMNS.map(({ key, title, empty }) => {
+      {columns.map(({ key, title, empty }) => {
         const list = cards.filter((c) => c.column === key)
         return (
           <section key={key} aria-label={title} className={COLUMN}>

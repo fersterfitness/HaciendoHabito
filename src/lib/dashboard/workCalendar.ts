@@ -17,6 +17,8 @@ export interface CalendarEvent {
   /** A dónde lleva. */
   href: string | null
   priority: Priority | null
+  /** Tarea propia: se abre para editarla en vez de llevar a otra pantalla. */
+  taskId?: string
   /** Resalta la última semana de la rutina. */
   highlight?: boolean
 }

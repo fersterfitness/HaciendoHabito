@@ -2,7 +2,7 @@ import { Fragment, type ReactNode, useCallback, useEffect, useId, useMemo, useRe
 import { useParams, useSearchParams } from 'react-router-dom'
 import { format } from 'date-fns'
 import { es } from 'date-fns/locale'
-import { CalendarHeart, Check, CheckCheck, ChevronDown, ChevronLeft, Lock, Dumbbell, Droplet, Flame, LifeBuoy, Link2, MessageCircle, NotebookPen, Pin, Play, Timer, TrendingUp } from 'lucide-react'
+import { CalendarHeart, Check, CheckCheck, ChevronDown, ChevronLeft, Lock, Dumbbell, Droplet, Flame, LifeBuoy, Link2, MessageCircle, NotebookPen, Pin, Play, Timer, TrendingUp, IdCard } from 'lucide-react'
 import {
   currentBlockIndex,
   exerciseDetails,
@@ -30,11 +30,13 @@ import { formatWarmupDisplayLines } from '@/lib/routine/warmupNotesFormat'
 import { splitWarmupLine, type WarmupMedia } from '@/lib/routine/warmupMedia'
 import { COACH_NOTE_MAX, coachNoteKey, dismissSharedCoachNote, fetchCoachNotes, fetchShareOwner, markSharedCoachNoteSeen, saveCoachNote, type CoachNote } from '@/lib/routine/coachNotes'
 import { professionalPhoneForWhatsApp } from '@/lib/whatsapp'
+import { MembershipCard } from './MembershipCard'
 import './public-routine.css'
 import { setPublicPreview } from '@/lib/supabasePublic'
 import { EMPTY_DAY_LOG, exerciseNoteKey, fetchSharedExtras, hasCheckin, saveSharedDayStatus, type DayLog, type ExerciseFeedback, type RoutineNoticeKind, type SetWeightMode, type SharedCoachNote, type TrainingExtras } from '@/lib/routine/studentTrainingLog'
 import { DayCheckinCard, DayCheckinSummary, DayCloseCard, ExerciseFeedbackBox, RoutineNoticeCard, SelfNoteBox, UrgentCard } from './PublicRoutineLog'
 import { weekClose, weekCloseMessage } from '@/lib/routine/trainingWeek'
+import { fetchMembership, savedPin, type MembershipAnswer } from '@/lib/routine/membership'
 import { fetchSharedStudentExtras, type StudentExtras } from '@/lib/routine/studentAppExtras'
 import { CycleCard, MonthReviewCard, PaymentBanner, ProgressCard } from './PublicRoutineExtras'
 import { RoutineHistoryCard } from './PublicRoutineHistory'
@@ -224,6 +226,8 @@ export function PublicRoutinePage() {
   const trainRef = useRef<HTMLElement | null>(null)
   // Notas, esfuerzo, chequeo y cierre de cada día. `null`: todavía no está activado en la base.
   const [extras, setExtras] = useState<TrainingExtras | null>(null)
+  /** `null`: la base todavía no tiene Membresía; no se muestra la sección. */
+  const [membership, setMembership] = useState<MembershipAnswer | null>(null)
 
   // Ciclo, devolución de fin de mes y recordatorio de pago. `null`: todavía no está activado.
   const [studentExtras, setStudentExtras] = useState<StudentExtras | null>(null)
@@ -296,6 +300,9 @@ export function PublicRoutinePage() {
     })
     void fetchSharedStudentExtras(token).then((x) => {
       if (alive) setStudentExtras(x)
+    })
+    void fetchMembership(token, savedPin(token)).then((x) => {
+      if (alive) setMembership(x)
     })
     return () => {
       alive = false
@@ -678,6 +685,7 @@ export function PublicRoutinePage() {
     { id: 'progreso', label: 'Progreso', icon: TrendingUp },
     ...(showCycle ? [{ id: 'ciclo' as const, label: 'Ciclo', icon: CalendarHeart }] : []),
     ...(extras && !viewOnly ? [{ id: 'consulta' as const, label: 'Consulta', icon: LifeBuoy }] : []),
+    ...(membership ? [{ id: 'membresia' as const, label: 'Membresía', icon: IdCard }] : []),
   ]
   const heroLine =
     weekProgress.total === 0
@@ -840,6 +848,11 @@ export function PublicRoutinePage() {
           {extras && !viewOnly ? (
             <div className="hhr-pane hhr-pane-consulta hhr-pane-wrap">
               <UrgentCard token={token} proLabel={proLabel} />
+            </div>
+          ) : null}
+          {membership ? (
+            <div className="hhr-pane hhr-pane-membresia hhr-pane-wrap">
+              <MembershipCard token={token} answer={membership} payment={studentExtras?.payment} whatsapp={waDigits} proName={proFirst} onAnswer={setMembership} />
             </div>
           ) : null}
         </aside>
@@ -1904,7 +1917,7 @@ function Shell({ children }: { children: ReactNode }) {
   )
 }
 
-type AppTab = 'entrenar' | 'progreso' | 'ciclo' | 'consulta'
+type AppTab = 'entrenar' | 'progreso' | 'ciclo' | 'consulta' | 'membresia'
 
 /**
  * «Agregar a inicio» abre el link como app: pantalla completa, fondo oscuro y el logo de ícono.

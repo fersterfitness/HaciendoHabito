@@ -240,7 +240,7 @@ export function RoutineFormContent({
         .select('*')
         .single()
       if (error || !data) {
-        toast.error(error?.message ?? 'No se pudo guardar la preestablecida')
+        toast.error(error?.message ?? 'No se pudo guardar la rutina modelo')
         return
       }
       const ensured = await ensureLibraryRoutineForBlueprint(user.id, data)
@@ -248,12 +248,12 @@ export function RoutineFormContent({
         toast.error(ensured.error)
         return
       }
-      toast.success('Guardada en preestablecidas. Ahora armá las semanas.')
+      toast.success('Guardada en tus rutinas modelo. Ahora armá las semanas.')
       onSuccess(ensured.routineId)
       return
     }
     if (!values.student_id && !isEditing) {
-      toast.error('Seleccioná un alumno o marcá «Guardar en rutinas preestablecidas»')
+      toast.error('Seleccioná un alumno o marcá «Guardar en rutinas modelo»')
       return
     }
 
@@ -285,7 +285,7 @@ export function RoutineFormContent({
       if (result && values.student_id && values.level_name?.trim()) await saveLevelName(result.id, values.level_name)
       if (result) {
         if (templateBlueprintId) {
-          const loadingId = toast.loading('Copiando rutina preestablecida...')
+          const loadingId = toast.loading('Copiando rutina modelo...')
           try {
             const { data: row, error: bpErr } = await supabase
               .from('routine_blueprints')
@@ -302,7 +302,7 @@ export function RoutineFormContent({
             if (values.student_id) await rebaseRoutineForStudent(result.id, values.student_id)
             // Las fases de la preestablecida quedan marcadas en el calendario del alumno.
             if (values.student_id) await syncWeekPhasesToCalendar(result.id, values.student_id)
-            toast.success('Rutina creada desde la variante preestablecida', { id: loadingId })
+            toast.success('Rutina creada desde una rutina modelo', { id: loadingId })
           } catch (error) {
             toast.error(error instanceof Error ? error.message : 'No se pudo copiar la variante', { id: loadingId })
           }
@@ -337,9 +337,9 @@ export function RoutineFormContent({
                 className="mt-0.5 rounded border-surface-border"
               />
               <span>
-                <strong className="text-ink-primary">Guardar en rutinas preestablecidas</strong>
+                <strong className="text-ink-primary">Guardar en rutinas modelo</strong>
                 <span className="mt-0.5 block text-2xs text-ink-muted">
-                  No asigna un alumno. Queda en preestablecidas para testear o asignar después.
+                  No asigna un alumno. Queda en rutinas modelo para testear o asignar después.
                 </span>
               </span>
             </label>
@@ -430,11 +430,11 @@ export function RoutineFormContent({
               </div>
               {templateBlueprintId ? (
                 <p className="text-xs leading-relaxed text-ink-secondary ">
-                  Esta rutina se va a armar con una variante de <strong>Rutinas preestablecidas</strong>.
+                  Esta rutina se va a armar con una variante de <strong>Rutinas modelo</strong>.
                 </p>
               ) : (
                 <p className="text-xs leading-relaxed text-ink-secondary ">
-                  Copiá bloques, días y ejercicios de otra rutina ya creada. Las variantes preestablecidas se asignan desde la ficha del alumno o desde {IS_V2 ? 'Ejercicios y circuitos' : 'Base de datos'}.
+                  Copiá bloques, días y ejercicios de otra rutina ya creada. Las rutinas modelo se asignan desde la ficha del alumno o desde {IS_V2 ? 'Ejercicios y circuitos' : 'Base de datos'}.
                 </p>
               )}
               {routineTemplates.length > 0 && !templateBlueprintId ? (

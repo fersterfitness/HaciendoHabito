@@ -1,6 +1,6 @@
 import { controlSmClassName } from '@/lib/formControlClasses'
 import { useContext, useState } from 'react'
-import { Plus, Trash2, ChevronDown, ChevronRight, Copy, X, Link2, Unlink, ArrowUp, ArrowDown, Boxes, CopyPlus } from 'lucide-react'
+import { Plus, Trash2, ChevronDown, ChevronRight, Copy, X, Link2, Unlink, ArrowUp, ArrowDown, BookOpen, Boxes, CopyPlus } from 'lucide-react'
 import { usePatchSaver } from '@/hooks/usePatchSaver'
 import { Button } from '@/components/ui/Button'
 import { Input, Textarea } from '@/components/ui/Input'
@@ -17,6 +17,7 @@ import type { RoutineDay, RoutineExercise, TrainingMethod } from '@/types/databa
 import toast from 'react-hot-toast'
 import { type CircuitMetaPatch, type DayWithEx, WARMUP_PRESETS, groupExercises } from './routineDetailShared'
 import { ExerciseRow } from './ExerciseRow'
+import { QuickMethodPanel, QuickSelect } from './QuickMethodPanel'
 import { CoachNoteItemsField } from './CoachNoteItemsField'
 import { IS_V2 } from '@/lib/uiVersion'
 import { ActionMenuV2 } from '@/components/v2/ActionMenuV2'
@@ -40,6 +41,8 @@ export function DayCard({
   onUpdateExercise,
   onApplyMethodWeekPlan,
   onApplyMethodWeekPlanAllDays,
+  onApplyMethodToMany,
+  weeks,
   onCircuitMetaChange,
   onDeleteExercise,
   onMoveExercise,
@@ -61,6 +64,10 @@ export function DayCard({
   onUpdateExercise: (exId: string, patch: Partial<RoutineExercise>) => void | Promise<unknown>
   onApplyMethodWeekPlan: (sourceEx: RoutineExercise, method: TrainingMethod) => void | Promise<void>
   onApplyMethodWeekPlanAllDays: (sourceEx: RoutineExercise, method: TrainingMethod) => void | Promise<void>
+  /** Botón «Método»: el mismo método en varios ejercicios del día. */
+  onApplyMethodToMany: (exIds: string[], method: TrainingMethod, allWeeks: boolean) => Promise<boolean>
+  /** Cuántas semanas tiene la rutina. */
+  weeks: number
   onCircuitMetaChange: (groupId: number, patch: CircuitMetaPatch) => void
   onDeleteExercise: (exId: string) => void
   onMoveExercise: (exId: string, direction: 'up' | 'down') => void
@@ -73,6 +80,7 @@ export function DayCard({
   const [focus, setFocus]               = useState(day.muscle_focus ?? '')
   const [warmup, setWarmup]             = useState(day.warmup_notes ?? '')
   const [circuitMode, setCircuitMode]   = useState(false)
+  const [methodMode, setMethodMode]     = useState(false)
   const [selectedIds, setSelectedIds]   = useState<Set<string>>(new Set())
   const [copyToWeekOpen, setCopyToWeekOpen] = useState(false)
   const [copyPrescriptionOpen, setCopyPrescriptionOpen] = useState(false)
@@ -118,10 +126,11 @@ export function DayCard({
 
   return (
     <div className="bg-surface-elevated border border-surface-border rounded-xl overflow-hidden" onBlur={flushDay}>
-      <div className="hh-day-row flex items-center gap-2 px-3 py-2.5 cursor-pointer hover:bg-surface-card transition-colors" onClick={onToggle}>
+      {/* En el celular los avisos del alumno van abajo: en la misma línea tapaban el nombre del día. */}
+      <div className={cn('hh-day-row flex items-center gap-2 px-3 py-2.5 cursor-pointer hover:bg-surface-card transition-colors', IS_V2 && 'max-sm:flex-wrap')} onClick={onToggle}>
         {IS_V2 ? (
           // v2: el día cerrado dice qué tiene adentro, sin abrirlo.
-          <span className="min-w-0 flex-1">
+          <span className="min-w-0 flex-1 max-sm:basis-1/2">
             <span className="hh-day-name block truncate text-base font-bold text-ink-primary tracking-wide">
               {dayName}
               {focus ? <span className="font-normal text-ink-muted"> · {focus}</span> : null}
@@ -140,19 +149,19 @@ export function DayCard({
         )}
         {loggedSets > 0 ? (
           <span
-            className="rounded-full bg-status-ok/15 px-2 py-0.5 text-2xs font-medium tabular-nums text-status-ok-ink"
+            className="max-sm:order-last rounded-full bg-status-ok/15 px-2 py-0.5 text-2xs font-medium tabular-nums text-status-ok-ink"
             title="Series en las que el alumno anotó los kilos desde el link de la rutina"
           >
             {loggedSets}/{totalSets} completadas
           </span>
         ) : null}
         {dayLog?.status === 'done' ? (
-          <span className="rounded-full bg-status-ok/15 px-2 py-0.5 text-2xs font-medium tabular-nums text-status-ok-ink" title="El alumno marcó el día como terminado">
+          <span className="max-sm:order-last rounded-full bg-status-ok/15 px-2 py-0.5 text-2xs font-medium tabular-nums text-status-ok-ink" title="El alumno marcó el día como terminado">
             Terminado{closedOn ? ` ${closedOn}` : ''}
             {dayLog.effort != null ? ` · ${dayLog.effort}/10` : ''}
           </span>
         ) : dayLog?.status === 'missed' ? (
-          <span className="rounded-full bg-status-expired/15 px-2 py-0.5 text-2xs font-medium tabular-nums text-status-expired" title={dayLog.missed_reason || 'El alumno marcó que no entrenó este día'}>
+          <span className="max-sm:order-last rounded-full bg-status-expired/15 px-2 py-0.5 text-2xs font-medium tabular-nums text-status-expired" title={dayLog.missed_reason || 'El alumno marcó que no entrenó este día'}>
             No entrenó{closedOn ? ` ${closedOn}` : ''}
           </span>
         ) : null}
@@ -331,6 +340,11 @@ export function DayCard({
                   <X className="h-3.5 w-3.5" />
                 </button>
               </div>
+              {freeExercises.length > 1 ? (
+                <div className="px-3 py-2">
+                  <QuickSelect exercises={freeExercises} rmLookup={rmLookup} selected={selectedIds} onChange={setSelectedIds} />
+                </div>
+              ) : null}
               <div className="divide-y divide-brand-primary/10">
                 {freeExercises.length === 0 && (
                   <p className="px-3 py-3 text-xs text-ink-muted">No hay ejercicios disponibles para combinar.</p>
@@ -370,8 +384,10 @@ export function DayCard({
             </div>
           )}
 
+          {methodMode ? <QuickMethodPanel exercises={day.exercises} rmLookup={rmLookup} weeks={weeks} onApply={onApplyMethodToMany} onClose={() => setMethodMode(false)} /> : null}
+
           {/* Ejercicios renderizados */}
-          {!circuitMode && groupExercises(day.exercises).map((group) => {
+          {!circuitMode && !methodMode && groupExercises(day.exercises).map((group) => {
             if (group.type === 'single') {
               return (
                 <ExerciseRow
@@ -451,7 +467,7 @@ export function DayCard({
           })}
 
           {/* Acciones del día */}
-          <div className={cn('flex gap-2 pt-1', IS_V2 && 'max-sm:flex-wrap')}>
+          <div className={cn('flex flex-wrap gap-2 pt-1', (circuitMode || methodMode) && 'hidden')}>
             <button
               onClick={onAddExercise}
               className={cn('flex-1 flex items-center justify-center gap-2 text-xs text-ink-muted hover:text-brand-primary py-1.5 border border-dashed border-surface-border rounded-lg hover:border-brand-primary/50 transition-colors', IS_V2 && 'max-sm:basis-full')}
@@ -460,11 +476,24 @@ export function DayCard({
             </button>
             <button
               onClick={onPastePreset}
+              type="button"
               className="flex-1 flex items-center justify-center gap-2 text-xs text-ink-muted hover:text-brand-secondary py-1.5 border border-dashed border-surface-border rounded-lg hover:border-brand-secondary/50 transition-colors"
-              title="Pegar un circuito/preestablecido"
+              title="Pegar un circuito o bloque que ya armaste"
             >
-              <Boxes className="h-3 w-3" /> Pegar preestablecido
+              <Boxes className="h-3 w-3" /> Mis circuitos
             </button>
+            {day.exercises.length > 0 ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setMethodMode(true)}
+                className="h-auto border border-dashed border-surface-border py-1.5 font-normal text-ink-muted hover:border-brand-primary/50 hover:bg-transparent hover:text-brand-primary"
+                title="Pegar un método en varios ejercicios a la vez"
+              >
+                <BookOpen className="h-3 w-3" /> Método
+              </Button>
+            ) : null}
             {freeExercises.length >= 2 && !circuitMode && (
               <button
                 onClick={(e) => { e.stopPropagation(); setCircuitMode(true) }}

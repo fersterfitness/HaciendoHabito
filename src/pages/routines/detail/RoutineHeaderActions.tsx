@@ -159,7 +159,7 @@ export function RoutineHeaderActions(p: Props) {
           type="button"
           onClick={p.onAssign}
           className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-brand-primary/12 px-2.5 py-1.5 text-xs font-medium text-brand-primary transition-colors hover:bg-brand-primary/20"
-          title="Asignar esta preestablecida a un alumno"
+          title="Asignar esta rutina modelo a un alumno"
         >
           <UserPlus className="h-3.5 w-3.5" />
           <span className="hidden sm:inline">Asignar a un alumno</span>

@@ -105,7 +105,7 @@ export function AssignPresetMacroModal({
       open
       onClose={onClose}
       size="lg"
-      eyebrow="Rutinas preestablecidas"
+      eyebrow="Rutinas modelo"
       title={`Asignar «${macroName}»`}
       description="Se crean todas sus rutinas para el alumno, una detrás de la otra. La primera arranca y las demás quedan guardadas: cada una se activa sola cuando el alumno manda el feedback final de la anterior, y si se corre una fecha, se corren todas."
       footer={

@@ -23,7 +23,7 @@ export function goKeysFor(role: AppRole | null | undefined): GoKey[] {
     { key: 'i', label: 'Inicio', href: '/dashboard' },
     { key: 't', label: 'Turnos', href: '/appointments' },
     { key: 'a', label: 'Alumnos', href: '/students' },
-    { key: 'r', label: 'Recursos', href: '/resources' },
+    { key: 'r', label: 'Mensajes', href: '/resources' },
     ...COMMON_END,
   ]
 }

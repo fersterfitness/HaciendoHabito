@@ -22,7 +22,7 @@ export function BlockCard({
   block, allBlocks, expanded, expandedDays, showCopyMenu, stripeIndex = 0, cyclePhases = [],
   checkInWeekNumber = null, checkInFinished = false,
   onToggle, onToggleDay, onUpdateBlock, onCascadeWeekStart, onDeleteBlock, onMoveBlock, onAddDay,
-  onUpdateDay, onDeleteDay, onDuplicateDay, onCopyDayToWeek, onMoveDay, onAddExercise, onPastePreset, onReplaceExercise, onUpdateExercise, onApplyMethodWeekPlan, onApplyMethodWeekPlanAllDays, onCircuitMetaChange, onDeleteExercise, onMoveExercise,
+  onUpdateDay, onDeleteDay, onDuplicateDay, onCopyDayToWeek, onMoveDay, onAddExercise, onPastePreset, onReplaceExercise, onUpdateExercise, onApplyMethodWeekPlan, onApplyMethodWeekPlanAllDays, onApplyMethodToMany, onCircuitMetaChange, onDeleteExercise, onMoveExercise,
   onOpenCopyMenu, onCloseCopyMenu, onCopyTo, onCopyDayPrescription, rmLookup, onPhaseChange,
 }: {
   block: BlockWithDays; allBlocks: BlockWithDays[]; expanded: boolean
@@ -48,6 +48,7 @@ export function BlockCard({
   onUpdateExercise: (dayId: string, exId: string, patch: Partial<RoutineExercise>) => void | Promise<unknown>
   onApplyMethodWeekPlan: (sourceEx: RoutineExercise, method: TrainingMethod) => void | Promise<void>
   onApplyMethodWeekPlanAllDays: (sourceEx: RoutineExercise, method: TrainingMethod) => void | Promise<void>
+  onApplyMethodToMany: (dayId: string, exIds: string[], method: TrainingMethod, allWeeks: boolean) => Promise<boolean>
   onCircuitMetaChange: (dayId: string, groupId: number, patch: CircuitMetaPatch) => void
   onDeleteExercise: (dayId: string, exId: string) => void; onMoveExercise: (dayId: string, exId: string, direction: 'up' | 'down') => void
   onOpenCopyMenu: () => void; onCloseCopyMenu: () => void; onCopyTo: (targetId: string) => void
@@ -382,6 +383,8 @@ export function BlockCard({
               onUpdateExercise={(exId, patch) => onUpdateExercise(day.id, exId, patch)}
               onApplyMethodWeekPlan={onApplyMethodWeekPlan}
               onApplyMethodWeekPlanAllDays={onApplyMethodWeekPlanAllDays}
+              onApplyMethodToMany={(exIds, method, allWeeks) => onApplyMethodToMany(day.id, exIds, method, allWeeks)}
+              weeks={otherBlocks.length + 1}
               onCircuitMetaChange={(groupId, patch) => onCircuitMetaChange(day.id, groupId, patch)}
               onDeleteExercise={(exId) => onDeleteExercise(day.id, exId)}
               onMoveExercise={(exId, direction) => onMoveExercise(day.id, exId, direction)}

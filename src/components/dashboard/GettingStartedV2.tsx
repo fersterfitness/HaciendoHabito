@@ -71,7 +71,7 @@ export function GettingStartedV2({
           id: 'rutina',
           icon: Dumbbell,
           title: 'Armá su primera rutina',
-          detail: 'Desde Rutinas, de cero o partiendo de una preestablecida.',
+          detail: 'Desde Rutinas, de cero o partiendo de una rutina modelo.',
           href: '/routines?create=1',
           done: q.data.third,
         },

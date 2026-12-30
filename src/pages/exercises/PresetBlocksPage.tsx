@@ -166,7 +166,7 @@ export function PresetBlocksPage() {
   }
 
   async function save() {
-    if (!user || !name.trim()) return toast.error('Poné un nombre al preestablecido')
+    if (!user || !name.trim()) return toast.error('Poné un nombre al circuito')
     const clean = exercises
       .filter((e) => e.exercise_id || e.name.trim())
       .map((e) => ({
@@ -198,7 +198,7 @@ export function PresetBlocksPage() {
       : await supabase.from('preset_blocks').insert({ ...payload, sort_order: blocks.length })
     setSaving(false)
     if (error) return toast.error(error.message)
-    toast.success(editing ? 'Preestablecido actualizado' : 'Preestablecido creado')
+    toast.success(editing ? 'Circuito actualizado' : 'Circuito creado')
     setFormOpen(false)
     void reload()
   }
@@ -224,7 +224,7 @@ export function PresetBlocksPage() {
             pegar en una rutina. Organizalos por categorías como en Métodos.
           </p>
           <Button size="sm" variant="gradientSecondary" icon={<Plus className="h-4 w-4" />} onClick={openNew}>
-            Nuevo preestablecido
+            Nuevo circuito
           </Button>
         </div>
 
@@ -268,7 +268,7 @@ export function PresetBlocksPage() {
         {formOpen && (
           <div className="rounded-2xl border border-surface-border bg-surface-card p-4 space-y-3">
             <div className="flex items-center justify-between">
-              <p className="text-sm font-semibold text-ink-primary">{editing ? 'Editar preestablecido' : 'Nuevo preestablecido'}</p>
+              <p className="text-sm font-semibold text-ink-primary">{editing ? 'Editar circuito' : 'Nuevo circuito'}</p>
               <Button variant="ghost" size="iconSm" type="button" onClick={() => setFormOpen(false)} className="-m-1.5 text-ink-muted"><X className="h-4 w-4" /></Button>
             </div>
 
@@ -432,9 +432,9 @@ export function PresetBlocksPage() {
         ) : blocks.length === 0 ? (
           <EmptyState
             icon={<Boxes className="h-8 w-8" />}
-            title="Sin preestablecidos"
+            title="Sin circuitos"
             description="Armá circuitos o bloques listos para copiar y pegar en tus rutinas."
-            action={{ label: 'Nuevo preestablecido', onClick: openNew, icon: <Plus className="h-4 w-4" /> }}
+            action={{ label: 'Nuevo circuito', onClick: openNew, icon: <Plus className="h-4 w-4" /> }}
           />
         ) : (
           <div className="space-y-5">
@@ -474,7 +474,7 @@ export function PresetBlocksPage() {
         open={!!deleteBlock}
         onClose={() => setDeleteBlock(null)}
         onConfirm={confirmDelete}
-        title="¿Eliminar preestablecido?"
+        title="¿Eliminar circuito?"
         description="No afecta rutinas ya creadas."
         confirmLabel="Eliminar"
       />

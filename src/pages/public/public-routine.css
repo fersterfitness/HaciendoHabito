@@ -694,7 +694,8 @@
   .hhr-app[data-tab="entrenar"] .hhr-pane:not(.hhr-pane-entrenar),
   .hhr-app[data-tab="progreso"] .hhr-pane:not(.hhr-pane-progreso),
   .hhr-app[data-tab="ciclo"] .hhr-pane:not(.hhr-pane-ciclo),
-  .hhr-app[data-tab="consulta"] .hhr-pane:not(.hhr-pane-consulta) { display: none; }
+  .hhr-app[data-tab="consulta"] .hhr-pane:not(.hhr-pane-consulta),
+  .hhr-app[data-tab="membresia"] .hhr-pane:not(.hhr-pane-membresia) { display: none; }
 
   /* Encabezado: saludo chico y la frase del entrenador en una franja. */
   .hhr .hhr-top { padding: 4px 0 0; }
@@ -1185,3 +1186,33 @@ dialog.hhr-timer > * { width: 100%; max-width: 520px; }
 /* Recordatorio de pago: botón para escribirle al entrenador */
 .hhr .hhr-pay:has(.hhr-pay-link) { align-items: flex-start; }
 .hhr .hhr-pay-link { justify-self: start; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 8px; padding: 0 16px; border-radius: 14px; background: var(--soft-2); color: var(--ink); font-size: 14px; font-weight: 700; text-decoration: none; }
+
+/* ───────────── Membresía ───────────── */
+.hhr-member { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 18px; }
+.hhr-member h2 { font-size: 17px; font-weight: 700; letter-spacing: -.3px; }
+.hhr-member-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.hhr-member-state { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; padding: 5px 10px; border-radius: 999px; background: var(--soft); color: var(--ink); font-size: 12px; font-weight: 600; }
+.hhr-member-state::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.hhr-member-state.is-activa::before, .hhr-member-state.is-vip::before { background: var(--complete); }
+.hhr-member-state.is-por_vencer::before { background: var(--brand); }
+.hhr-member-state.is-vencida::before { background: var(--err); }
+.hhr-member-plan { display: grid; gap: 2px; }
+.hhr-member-plan b { font-size: 20px; line-height: 1.2; letter-spacing: -.4px; overflow-wrap: anywhere; }
+.hhr-member-plan span { font-size: 13px; color: var(--ink-2); }
+.hhr-member-plan + .hhr-member-plan { padding-top: 12px; border-top: 1px solid var(--line); }
+.hhr-member-price { font-size: 26px; font-weight: 700; letter-spacing: -.8px; font-variant-numeric: tabular-nums; }
+.hhr-member-price small { font-size: 13px; font-weight: 500; letter-spacing: 0; color: var(--ink-2); }
+.hhr-member-rows { display: grid; margin: 0; }
+.hhr-member-rows div { display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.hhr-member-rows dt { flex: 0 0 auto; color: var(--ink-2); }
+.hhr-member-rows dd { margin: 0; text-align: right; font-weight: 600; }
+.hhr-member-rows dd span { display: block; }
+.hhr-member-note { font-size: 13px; line-height: 1.45; color: var(--ink-2); }
+.hhr-member-note.is-err { color: var(--err); }
+.hhr-member-pin { display: flex; gap: 10px; }
+.hhr-member-pin input { flex: 1 1 0; width: 0; min-width: 0; height: 50px; padding: 0 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--soft); color: var(--ink); font: inherit; font-size: 22px; font-weight: 600; letter-spacing: 8px; text-align: center; }
+.hhr-member-pin input::placeholder { color: var(--muted); }
+.hhr-member-pin input:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.hhr-member-pin button { flex: 0 0 auto; height: 50px; padding: 0 20px; border: 0; border-radius: 14px; background: var(--btn); color: var(--on-btn); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.hhr-member-pin button:hover { background: var(--btn); color: var(--on-btn); }
+.hhr-member-pin button:disabled { opacity: .5; cursor: default; }

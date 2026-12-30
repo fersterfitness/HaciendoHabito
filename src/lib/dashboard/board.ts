@@ -23,7 +23,8 @@ export const KIND_LABEL: Record<BoardKind, string> = {
   inactivo: 'Inactivo',
 }
 
-export type BoardColumn = 'hoy' | 'semana' | 'sin_fecha'
+/** `progreso`: solo tareas propias que el entrenador empezó. `sin_fecha`: también las propias con fecha más allá de la semana. */
+export type BoardColumn = 'hoy' | 'semana' | 'progreso' | 'sin_fecha'
 /** Los accesos de «Hoy de un vistazo»: cada uno filtra el tablero. */
 export type Glance = 'hoy' | 'responder' | 'sin_rutina' | 'sin_datos' | 'mias'
 
@@ -50,6 +51,13 @@ export function columnOf(p: Priority): BoardColumn {
   return p === 'proxima' ? 'semana' : p === 'sin_fecha' ? 'sin_fecha' : 'hoy'
 }
 
+/** Columna de una tarea propia: manda el estado y, si no la empezó, la fecha. */
+export function ownTaskColumn(t: { due_on: string | null; started_at: string | null }, today: string, weekAhead: string): BoardColumn {
+  if (t.started_at) return 'progreso'
+  if (!t.due_on || t.due_on > weekAhead) return 'sin_fecha'
+  return t.due_on <= today ? 'hoy' : 'semana'
+}
+
 /** Completa prioridad, columna y accesos a partir de la fecha. `column` se puede fijar para lo que no tiene fecha. */
 export function place(
   base: { id: string; kind: BoardKind; date?: string | null; urgent?: boolean; column?: BoardColumn; glances?: Glance[]; onlyIn?: Glance },
@@ -59,7 +67,8 @@ export function place(
   const priority = priorityOf(date, today, base.urgent)
   const column = base.column ?? columnOf(priority)
   const glances = [...(base.glances ?? [])]
-  if (column === 'hoy' && !base.onlyIn) glances.push('hoy')
+  // Empezada pero para hoy (o vencida): sigue contando en «Para hoy».
+  if ((column === 'hoy' || (column === 'progreso' && columnOf(priority) === 'hoy')) && !base.onlyIn) glances.push('hoy')
   return { id: base.id, kind: base.kind, date, priority, column, glances, onlyIn: base.onlyIn }
 }
 

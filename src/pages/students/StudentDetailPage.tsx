@@ -1,3 +1,4 @@
+import { openRoutinePdf } from '@/lib/pdf/openRoutinePdf'
 import { controlTextareaClassName } from '@/lib/formControlClasses'
 import { ShareRoutineActionsV2 } from '@/components/routines/ShareRoutineActionsV2'
 import { DuplicateRoutineModal } from '@/components/routines/DuplicateRoutineModal'
@@ -323,6 +324,8 @@ export function StudentDetailView({
     if (!showRoutineTab && sheetTab === 'rutina') setSheetTab('ficha')
   }, [showRoutineTab, sheetTab])
 
+  const [routinePdfBusy, setRoutinePdfBusy] = useState(false)
+
   // v2 · La ficha abre donde trabaja cada rol: el entrenador en Rutina. Si ya eligió otra solapa, se respeta.
   const sheetTabPicked = useRef(false)
   useEffect(() => {
@@ -332,6 +335,21 @@ export function StudentDetailView({
   useEffect(() => {
     if (student?.gender !== 'F' && seguimientoTab === 'ciclo') setSeguimientoTab('peso')
   }, [student?.gender, seguimientoTab])
+
+  /** El PDF de la rutina en curso, no la pantalla general de PDFs. */
+  async function downloadActiveRoutinePdf(routineId: string) {
+    if (!user || !id) return
+    setRoutinePdfBusy(true)
+    const toastId = toast.loading('Generando PDF...')
+    try {
+      await openRoutinePdf({ ownerId: user.id, routineId, studentId: id })
+      toast.success('PDF generado', { id: toastId })
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'No se pudo generar el PDF', { id: toastId })
+    } finally {
+      setRoutinePdfBusy(false)
+    }
+  }
 
   async function downloadMealPlanPdf(plan: TrainerStudentMealPlan) {
     setMealPlanPdfBusy(plan.id)
@@ -873,6 +891,19 @@ export function StudentDetailView({
     />
   )
 
+  const otherProCheck = activeRoutine ? (
+    <label className="inline-flex items-center gap-2 text-body-sm font-medium text-ink-primary">
+      <input
+        type="checkbox"
+        className="h-4 w-4 rounded border-surface-border accent-brand-secondary"
+        checked={!!activeRoutine.paid_other_professional}
+        disabled={savingRoutinePaid}
+        onChange={(e) => void savePaidOtherProfessional(activeRoutine.id, e.target.checked)}
+      />
+      ¿Abonó al otro profesional?
+    </label>
+  ) : null
+
   const pagosTab = (
     <PagosTab
       studentId={id!}
@@ -1048,7 +1079,7 @@ export function StudentDetailView({
         <PsychologistStudentIntakePanel student={student} />
 
         {embedded ? planCard : photosSection}
-        {embedded ? <div id="pagos" className="scroll-mt-32 rounded-2xl border border-surface-border bg-surface-card p-4 sm:p-5">{pagosTab}</div> : null}
+        {embedded ? <div id="pagos" className="scroll-mt-32 rounded-2xl border border-surface-border bg-surface-card p-4 sm:p-5">{pagosTab}{showRoutineTab && otherProCheck ? <div className="mt-4 border-t border-surface-border/60 pt-4">{otherProCheck}</div> : null}</div> : null}
 
             {/* Notas / observaciones: en la v2 van arriba, es lo que más se consulta. */}
             {v2Page ? null : notesSection}
@@ -1275,18 +1306,8 @@ export function StudentDetailView({
                     </div>
                   </dl>
 
-                  <div className="mt-4 flex flex-wrap items-end gap-3 border-t border-surface-border/60 pt-4 ">
-                    <label className="inline-flex items-center gap-2 text-body-sm font-medium text-ink-primary ">
-                      <input
-                        type="checkbox"
-                        className="h-4 w-4 rounded border-surface-border accent-brand-secondary"
-                        checked={!!activeRoutine.paid_other_professional}
-                        disabled={savingRoutinePaid}
-                        onChange={(e) => void savePaidOtherProfessional(activeRoutine.id, e.target.checked)}
-                      />
-                      ¿Abonó al otro profesional?
-                    </label>
-                  </div>
+                  {/* En la pantalla única va con los pagos, en Datos. */}
+                  {embedded ? null : <div className="mt-4 border-t border-surface-border/60 pt-4">{otherProCheck}</div>}
 
                   {/* Chips perfil entrenamiento */}
                   {profileChips.length > 0 && (
@@ -1319,13 +1340,14 @@ export function StudentDetailView({
                       onClick={() => setAssignPresetOpen(true)}
                       className={IS_V2 ? undefined : 'sm:flex-1'}
                     >
-                      Preestablecida
+                      Usar una modelo
                     </Button>
                     <Button
                       variant="secondary"
                       size="sm"
                       icon={<FileText className="h-3.5 w-3.5" />}
-                      onClick={() => navigate('/routine-pdfs')}
+                      loading={routinePdfBusy}
+                      onClick={() => void downloadActiveRoutinePdf(activeRoutine.id)}
                       className={IS_V2 ? undefined : 'sm:flex-1'}
                     >
                       PDF
@@ -1425,7 +1447,7 @@ export function StudentDetailView({
                         variant="secondary"
                         onClick={() => setAssignPresetOpen(true)}
                       >
-                        Rutinas preestablecidas
+                        Rutinas modelo
                       </Button>
                       {!rutinaHistorialVacío && (
                         <Button

@@ -20,6 +20,7 @@ import { Badge } from '@/components/ui/Badge'
 import { Spinner } from '@/components/ui/Spinner'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { generateRoutinePdf } from '@/lib/pdf/generateRoutinePdf'
+import { openRoutinePdf } from '@/lib/pdf/openRoutinePdf'
 import { recoverStaleRoutinePdfs } from '@/lib/pdf/routinePdfRecovery'
 import { formatDate, cn } from '@/lib/utils'
 import { ROUTINE_STATUSES } from '@/lib/constants'
@@ -27,6 +28,7 @@ import { type ExerciseMeta, parseExerciseMeta, buildExerciseTechnicalNotes } fro
 import { segmentSourceExercises, prescriptionPatchFrom } from '@/lib/routine/copyDayPrescriptions'
 import { rebaseExerciseLoads } from '@/lib/routine/rmLoads'
 import { dayInsertPayload, exerciseInsertPayload } from '@/lib/routine/copyRoutineDay'
+import { methodTargets } from '@/lib/routine/quickMethods'
 import { fetchStudentRmLookup, resolveRmKgForExercise, type StudentRmLookup } from '@/lib/routine/studentRmLookup'
 import { serializeBlocksToBlueprint } from '@/lib/routine/routineBlueprint'
 import { syncLibraryBlueprintPayload } from '@/lib/routine/libraryRoutine'
@@ -193,6 +195,8 @@ export function RoutineDetailPage() {
   const libraryPayloadRef = useRef<Json | null>(null)
   const blocksRef = useRef<BlockWithDays[]>([])
 
+  // El id y no `user`: al volver de otra pestaña la sesión se renueva con un objeto nuevo y se recargaba toda la rutina.
+  const userId = user?.id
   const fetchData = useCallback(async () => {
     if (!id) return
     setLoading(true)
@@ -242,11 +246,11 @@ export function RoutineDetailPage() {
         setBlocks(sorted)
         setExpandedBlocks(new Set(sorted.map((b) => b.id)))
       }
-      if (!routineData?.student_id && user && id) {
+      if (!routineData?.student_id && userId && id) {
         const { data: linked } = await supabase
           .from('routine_blueprints')
           .select('id, payload')
-          .eq('owner_id', user.id)
+          .eq('owner_id', userId)
           .eq('payload->>library_routine_id', id)
           .maybeSingle()
         setLibraryBlueprintId(linked?.id ?? null)
@@ -260,7 +264,7 @@ export function RoutineDetailPage() {
     } finally {
       setLoading(false)
     }
-  }, [id, loadRmLookup, user])
+  }, [id, loadRmLookup, userId])
 
   useEffect(() => { fetchData() }, [fetchData])
 
@@ -457,34 +461,7 @@ export function RoutineDetailPage() {
     setGeneratingPdf(true)
     const toastId = toast.loading('Generando PDF...')
     try {
-      await recoverStaleRoutinePdfs(user.id)
-      const { data: existing } = await supabase
-        .from('routine_pdfs').select('id')
-        .eq('routine_id', id)
-        .in('status', ['pendiente', 'error', 'generado', 'en_proceso'])
-        .order('created_at', { ascending: false }).limit(1).maybeSingle()
-
-      let pdfId = existing?.id
-      if (!pdfId) {
-        const { data: created, error } = await supabase
-          .from('routine_pdfs')
-          .insert({ owner_id: user.id, routine_id: id, student_id: routine.student_id, status: 'pendiente' })
-          .select('id').single()
-        if (error || !created) throw new Error(error?.message ?? 'No se pudo crear la solicitud')
-        pdfId = created.id
-      }
-
-      await generateRoutinePdf(id, pdfId)
-
-      const { data: pdfRecord } = await supabase
-        .from('routine_pdfs').select('file_path').eq('id', pdfId).single()
-
-      if (pdfRecord?.file_path) {
-        const { data: signed } = await supabase.storage
-          .from('routine-pdfs').createSignedUrl(pdfRecord.file_path, 120)
-        if (signed?.signedUrl) window.open(signed.signedUrl, '_blank')
-      }
-
+      await openRoutinePdf({ ownerId: user.id, routineId: id, studentId: routine.student_id })
       toast.success('PDF generado', { id: toastId })
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Error generando PDF', { id: toastId })
@@ -917,7 +894,7 @@ export function RoutineDetailPage() {
     if (!day) return
     const withId = (preset.payload?.exercises ?? []).filter((e) => e.exercise_id)
     if (withId.length === 0) {
-      toast.error('El preestablecido no tiene ejercicios del catálogo')
+      toast.error('Ese circuito no tiene ejercicios del catálogo')
       return
     }
     let sortOrder = day.exercises.length
@@ -1059,6 +1036,58 @@ export function RoutineDetailPage() {
 
   const applyMethodWeekPlan = (sourceEx: RoutineExercise, method: TrainingMethod) => applyWeekPlanInternal(sourceEx, method, false)
   const applyMethodWeekPlanAllDays = (sourceEx: RoutineExercise, method: TrainingMethod) => applyWeekPlanInternal(sourceEx, method, true)
+
+  /** Botón «Método» del día: el mismo método en varios ejercicios, con «Deshacer» porque pisa series y repeticiones. */
+  async function applyMethodToMany(dayId: string, exIds: string[], method: TrainingMethod, allWeeks: boolean): Promise<boolean> {
+    const plan = method.week_plan ?? []
+    const changes = methodTargets(blocks, dayId, exIds, allWeeks).flatMap(({ dayId: targetDay, exercise: ex, week }) => {
+      const wk = plan[week]
+      // Semanas que el plan del método no llega a cubrir: quedan como estaban, salvo el día elegido.
+      if (plan.length && !wk && targetDay !== dayId) return []
+      const patch: Partial<RoutineExercise> = wk
+        ? buildWeekPatch(ex, wk, method)
+        : {
+            training_method_id: method.id,
+            ...(method.default_reps_scheme ? { reps_scheme: method.default_reps_scheme } : {}),
+            ...(method.default_sets != null ? { sets: method.default_sets } : {}),
+          }
+      if (!ex.method_coach_notes?.trim() && method.coach_guide) patch.method_coach_notes = method.coach_guide
+      const before = Object.fromEntries(Object.keys(patch).map((k) => [k, ex[k as keyof RoutineExercise] ?? null])) as Partial<RoutineExercise>
+      return [{ dayId: targetDay, exId: ex.id, patch, before }]
+    })
+    if (!changes.length) {
+      toast.error('No se encontraron los ejercicios para pegar el método')
+      return false
+    }
+    const saved = await Promise.all(changes.map((c) => updateExercise(c.dayId, c.exId, c.patch)))
+    setApplyNonce((n) => n + 1)
+    if (saved.includes(false)) return false
+    const undo = async () => {
+      const back = await Promise.all(changes.map((c) => updateExercise(c.dayId, c.exId, c.before)))
+      setApplyNonce((n) => n + 1)
+      if (!back.includes(false)) toast.success('Listo, quedó como estaba')
+    }
+    toast.success(
+      (t) => (
+        <span className="flex items-center gap-3">
+          «{method.name}» pegado en {changes.length} {changes.length === 1 ? 'lugar' : 'lugares'}
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            onClick={() => {
+              toast.dismiss(t.id)
+              void undo()
+            }}
+          >
+            Deshacer
+          </Button>
+        </span>
+      ),
+      { duration: 10_000 },
+    )
+    return true
+  }
 
   const persistCircuitGroup = useCallback(async (dayId: string, groupId: number) => {
     const snap = blocksRef.current
@@ -1256,7 +1285,7 @@ export function RoutineDetailPage() {
       toast.error(error.message)
       return
     }
-    toast.success('Variante guardada en Rutinas preestablecidas')
+    toast.success('Variante guardada en Rutinas modelo')
     setBlueprintModalOpen(false)
     setBlueprintName('')
     setBlueprintDesc('')
@@ -1398,7 +1427,7 @@ export function RoutineDetailPage() {
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl border border-surface-border bg-surface-card px-5 py-4">
             <div className="min-w-0 flex-1">
               <p className="truncate text-[12px] text-ink-muted">
-                {isLibrary ? 'Rutina preestablecida' : routine.name}
+                {isLibrary ? 'Rutina modelo' : routine.name}
                 {(routine as { level_name?: string | null }).level_name ? ` · ${(routine as { level_name?: string | null }).level_name}` : ''}
               </p>
               <h2 className="truncate text-[18px] font-semibold tracking-[-0.01em] text-ink-primary">
@@ -1484,7 +1513,7 @@ export function RoutineDetailPage() {
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="text-xs text-ink-muted mb-0.5">
-                {isLibrary ? 'Rutina preestablecida' : routine.name}
+                {isLibrary ? 'Rutina modelo' : routine.name}
               </p>
               <h2 className="text-lg font-bold text-ink-primary truncate">
                 {isLibrary ? routine.name : (studentLabel ?? '—')}
@@ -1699,6 +1728,7 @@ export function RoutineDetailPage() {
             onUpdateExercise={updateExercise}
             onApplyMethodWeekPlan={applyMethodWeekPlan}
             onApplyMethodWeekPlanAllDays={applyMethodWeekPlanAllDays}
+            onApplyMethodToMany={applyMethodToMany}
             onCircuitMetaChange={handleCircuitMetaChange}
             onDeleteExercise={deleteExercise}
             onMoveExercise={moveExercise}
@@ -1759,7 +1789,7 @@ export function RoutineDetailPage() {
       {blueprintModalOpen && (
         <Modal open onClose={() => setBlueprintModalOpen(false)} size="md" bare className="p-4">
         <div className="flex items-center justify-between mb-3">
-          <h3 className="text-sm font-semibold text-ink-primary">Guardar variante preestablecida</h3>
+          <h3 className="text-sm font-semibold text-ink-primary">Guardar como rutina modelo</h3>
           <Button variant="ghost" size="iconSm" type="button" onClick={() => setBlueprintModalOpen(false)} className="-m-1.5 text-ink-muted">
             <X className="h-4 w-4" />
           </Button>
@@ -1861,12 +1891,12 @@ export function RoutineDetailPage() {
           <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setPresetPickerDayId(null)} />
           <div className="relative bg-surface-card border border-surface-border rounded-t-3xl sm:rounded-2xl w-full sm:max-w-lg p-4 shadow-lg max-h-[85vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-3">
-              <h3 className="text-sm font-semibold text-ink-primary">Pegar circuito / preestablecido</h3>
+              <h3 className="text-sm font-semibold text-ink-primary">Mis circuitos</h3>
               <Button variant="ghost" size="iconSm" type="button" onClick={() => setPresetPickerDayId(null)} className="-m-1.5 text-ink-muted"><X className="h-4 w-4" /></Button>
             </div>
             {presetList.length === 0 ? (
               <p className="py-6 text-center text-sm text-ink-muted">
-                No tenés preestablecidos. Crealos en <strong>{IS_V2 ? 'Ejercicios y circuitos' : 'Base de datos'} → Circuitos</strong>.
+                Todavía no tenés circuitos guardados. Crealos en <strong>{IS_V2 ? 'Ejercicios y circuitos' : 'Base de datos'} → Circuitos</strong>.
               </p>
             ) : (
               <ul className="space-y-2">
@@ -1908,7 +1938,7 @@ export function RoutineDetailPage() {
         open={showDelete}
         onClose={() => setShowDelete(false)}
         onConfirm={handleDelete}
-        title={isLibrary ? '¿Eliminar esta preestablecida?' : '¿Eliminar rutina?'}
+        title={isLibrary ? '¿Eliminar esta rutina modelo?' : '¿Eliminar rutina?'}
         description={
           isLibrary
             ? 'Se borra esta variante de tu biblioteca (semanas y ejercicios). Las copias ya asignadas a alumnos no se tocan.'

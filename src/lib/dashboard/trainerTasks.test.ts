@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { splitTrainerTasks, type TrainerTask } from './trainerTasks'
 
-const t = (id: string, created_at: string, done_at: string | null = null): TrainerTask => ({ id, student_id: null, text: id, created_at, done_at })
+const t = (id: string, created_at: string, done_at: string | null = null): TrainerTask => ({ id, student_id: null, text: id, created_at, done_at, due_on: null, started_at: null })
 
 describe('tareas del entrenador', () => {
   const now = new Date('2026-11-24T12:00:00Z')

@@ -25,6 +25,7 @@ import {
   filterBoard,
   glanceCounts,
   KIND_LABEL,
+  ownTaskColumn,
   place,
   PRIORITIES,
   PRIORITY_LABEL,
@@ -34,9 +35,9 @@ import {
   type Glance,
   type Priority,
 } from '@/lib/dashboard/board'
-import { daysToBirthday, firstName, fmtDay, greetingFor, greetName, namesPreview } from '@/lib/dashboard/homeFormat'
+import { daysFromToday, daysToBirthday, firstName, fmtDay, greetingFor, greetName, namesPreview } from '@/lib/dashboard/homeFormat'
 import { buildNotices, type Notice } from '@/lib/dashboard/notices'
-import { TRAINER_TASK_MAX } from '@/lib/dashboard/trainerTasks'
+import { TRAINER_TASK_MAX, type TrainerTask } from '@/lib/dashboard/trainerTasks'
 import { reminderMessage, type StudentPaymentRow } from '@/lib/finance/studentPayments'
 import { controlSmClassName } from '@/lib/formControlClasses'
 import { openGlobalSearch } from '@/lib/globalSearch'
@@ -49,6 +50,7 @@ import { useAuthStore } from '@/stores/authStore'
 import { useNavCounts } from '@/stores/navCounts'
 import { HomeBoard, type BoardCard, type DoneItem } from './HomeBoard'
 import { NoticesPill, useMarkMessagesRead } from './NoticesPill'
+import { TaskDialog } from './TaskDialog'
 import { useTrainerTasks } from './useTrainerTasks'
 import { useTrainerToday, WEEKLY_COPY } from './useTrainerToday'
 import { WorkCalendar, type UndatedItem } from './WorkCalendar'
@@ -87,6 +89,7 @@ export function TrainerHomeV2({ ownerId }: { ownerId: string }) {
   const data = useTrainerToday(ownerId, today)
   const { students, byId, lights, missions, keys, todayKey, weekStart, loading } = data
   const tasks = useTrainerTasks(ownerId)
+  const [editingId, setEditingId] = useState<string | null>(null)
   const markRead = useMarkMessagesRead(ownerId)
   const [seen, setSeen] = useState(readDismissedAlerts)
   const [filter, setFilter] = useState<BoardFilter>(NO_FILTER)
@@ -298,14 +301,20 @@ export function TrainerHomeV2({ ownerId }: { ownerId: string }) {
       doneLabel: 'Marcar como visto',
     })
   }
+  const weekAhead = ymdLocal(addDays(today, 7))
   for (const t of tasks.pending)
     cards.push({
-      ...place({ id: `tarea:${t.id}`, kind: 'tarea', glances: ['mias'] }, todayKey),
+      ...place({ id: `tarea:${t.id}`, kind: 'tarea', date: t.due_on, column: ownTaskColumn(t, todayKey, weekAhead), glances: ['mias'] }, todayKey),
       title: t.text,
-      when: `Anotada el ${fmtDay(ymdLocal(new Date(t.created_at)))}`,
+      when: taskWhen(t, today),
       student: who(t.student_id),
       onOpenStudent: t.student_id ? () => go(t.student_id!) : undefined,
-      actions: [],
+      actions: [
+        t.started_at
+          ? { label: 'Volver a pendiente', onClick: () => void tasks.update(t, { started_at: null }) }
+          : { label: 'Empezar', title: 'Pasarla a «En progreso»', onClick: () => void tasks.update(t, { started_at: new Date().toISOString() }) },
+        { label: 'Editar', onClick: () => setEditingId(t.id) },
+      ],
       onDone: () => void tasks.toggle(t, true),
       onDelete: () => void tasks.remove(t),
     })
@@ -366,8 +375,10 @@ export function TrainerHomeV2({ ownerId }: { ownerId: string }) {
       title: c.title,
       student: c.student ?? null,
       href: c.student ? studentHref(c.student.id) : c.id === keys.without ? '/students' : null,
+      taskId: c.kind === 'tarea' ? c.id.slice('tarea:'.length) : undefined,
     }))
 
+  const editing = tasks.pending.find((t) => t.id === editingId) ?? null
   const name = greetName(profile?.full_name)
   const doneToday = missions.completedToday.length + tasks.done.filter((t) => ymdLocal(new Date(t.done_at!)) === todayKey).length
   const weekClosers = new Set(data.devolutions.map((d) => d.student_id)).size
@@ -529,7 +540,7 @@ export function TrainerHomeV2({ ownerId }: { ownerId: string }) {
           <p className="mb-3 text-2xs text-ink-muted">Falta correr el SQL 20261109120000_trainer_daily_tasks.sql: lo que tildes se pierde al recargar.</p>
         ) : null}
         {view === 'calendario' ? (
-          <WorkCalendar ownerId={ownerId} data={data} notices={notices} undated={undated} day={day} onDay={setDay} onGo={(href) => navigate(href)} />
+          <WorkCalendar ownerId={ownerId} data={data} notices={notices} undated={undated} tasks={tasks.pending} day={day} onDay={setDay} onGo={(href) => navigate(href)} onTask={setEditingId} />
         ) : loading ? (
           <div className="grid gap-3 lg:grid-cols-3" aria-hidden>
             {[0, 1, 2].map((i) => (
@@ -609,14 +620,23 @@ export function TrainerHomeV2({ ownerId }: { ownerId: string }) {
           </div>
         </div>
       </PageV2>
+      {editing ? <TaskDialog key={editing.id} task={editing} students={students} onSave={(patch) => tasks.update(editing, patch)} onClose={() => setEditingId(null)} /> : null}
     </MotionConfig>
   )
 }
 
+/** «Vence hoy», «Venció el 3/01», «Vence el 8/01»; sin fecha, cuándo se anotó. */
+function taskWhen(t: TrainerTask, today: Date): string {
+  if (!t.due_on) return `Anotada el ${fmtDay(ymdLocal(new Date(t.created_at)))}`
+  const n = daysFromToday(t.due_on, today)
+  return n < 0 ? `Venció el ${fmtDay(t.due_on)}` : n === 0 ? 'Vence hoy' : n === 1 ? 'Vence mañana' : `Vence el ${fmtDay(t.due_on)}`
+}
+
 /** Alta de una tarea propia, arriba de su columna. */
-function NewTask({ students, missing, onAdd }: { students: { id: string; full_name: string }[]; missing: boolean; onAdd: (text: string, studentId: string | null) => Promise<boolean> }) {
+function NewTask({ students, missing, onAdd }: { students: { id: string; full_name: string }[]; missing: boolean; onAdd: (text: string, studentId: string | null, dueOn: string | null) => Promise<boolean> }) {
   const [text, setText] = useState('')
   const [studentId, setStudentId] = useState('')
+  const [due, setDue] = useState('')
   const [busy, setBusy] = useState(false)
   if (missing) return <p className="px-3.5 pb-3 text-2xs text-ink-muted">Falta correr el SQL 20261128120000_tareas_del_entrenador.sql para poder anotar tareas.</p>
   return (
@@ -626,17 +646,18 @@ function NewTask({ students, missing, onAdd }: { students: { id: string; full_na
         e.preventDefault()
         if (!text.trim() || busy) return
         setBusy(true)
-        void onAdd(text, studentId || null).then((ok) => {
+        void onAdd(text, studentId || null, due || null).then((ok) => {
           setBusy(false)
           if (!ok) return
           setText('')
           setStudentId('')
+          setDue('')
         })
       }}
     >
       <input className={cn(controlSmClassName, 'w-full px-2.5')} placeholder="Nueva tarea" maxLength={TRAINER_TASK_MAX} value={text} onChange={(e) => setText(e.target.value)} aria-label="Nueva tarea" />
-      <div className="flex gap-1.5">
-        <select className={cn(controlSmClassName, 'min-w-0 flex-1 px-2')} value={studentId} onChange={(e) => setStudentId(e.target.value)} aria-label="Alumno de la tarea">
+      <div className="flex flex-wrap gap-1.5">
+        <select className={cn(controlSmClassName, 'min-w-0 flex-1 basis-32 px-2')} value={studentId} onChange={(e) => setStudentId(e.target.value)} aria-label="Alumno de la tarea">
           <option value="">General</option>
           {students.map((s) => (
             <option key={s.id} value={s.id}>
@@ -644,6 +665,7 @@ function NewTask({ students, missing, onAdd }: { students: { id: string; full_na
             </option>
           ))}
         </select>
+        <input type="date" className={cn(controlSmClassName, 'min-w-0 flex-1 basis-32 px-2')} value={due} onChange={(e) => setDue(e.target.value)} aria-label="Fecha límite (opcional)" title="Fecha límite (opcional)" />
         <Button type="submit" size="sm" variant="secondary" loading={busy} disabled={!text.trim()}>
           Agregar
         </Button>

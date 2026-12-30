@@ -88,6 +88,8 @@ const StudentMealPlanDetailPage = lazy(() =>
 const PublicIntakeFormPage = lazy(() => import('@/pages/public/PublicIntakeFormPageV2').then((m) => ({ default: m.PublicIntakeFormPageV2 })))
 const PublicCheckInPage = lazy(() => import('@/pages/public/PublicCheckInPage').then((m) => ({ default: m.PublicCheckInPage })))
 const MarketplaceDirectoryPage = lazy(() => import('@/pages/marketplace/MarketplaceDirectoryPage').then((m) => ({ default: m.MarketplaceDirectoryPage })))
+/** Web nueva con contenido de ejemplo: sin enlaces desde la app ni desde la web publicada. */
+const WebNuevaPage = lazy(() => import('@/pages/web/WebNuevaPage').then((m) => ({ default: m.WebNuevaPage })))
 const MarketplaceProfessionalPage = lazy(() => import('@/pages/marketplace/MarketplaceProfessionalPage').then((m) => ({ default: m.MarketplaceProfessionalPage })))
 const MarketplaceTeamPage = lazy(() => import('@/pages/marketplace/MarketplaceTeamPage').then((m) => ({ default: m.MarketplaceTeamPage })))
 const MarketplaceApplyPage = lazy(() => import('@/pages/marketplace/MarketplaceApplyPage').then((m) => ({ default: m.MarketplaceApplyPage })))
@@ -354,6 +356,7 @@ function AppRoutes() {
       <Route path="/rutina/:token" element={withPageSuspense(<PublicRoutinePage />)} />
       {/* Marketplace público: directorio, página de cada profesional y «Tu equipo». */}
       <Route path="/profesionales" element={withPageSuspense(<MarketplaceDirectoryPage />)} />
+      <Route path="/web-nueva" element={withPageSuspense(<WebNuevaPage />)} />
       <Route path="/p/:slug" element={withPageSuspense(<MarketplaceProfessionalPage />)} />
       <Route path="/equipo" element={withPageSuspense(<MarketplaceTeamPage />)} />
       <Route path="/sumate" element={withPageSuspense(<MarketplaceApplyPage />)} />
