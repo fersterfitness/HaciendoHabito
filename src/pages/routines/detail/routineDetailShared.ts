@@ -47,12 +47,15 @@ export function parseRpeToNumber(value: string): number | null {
   return n
 }
 
-/** Actualiza `circuitNote` en todos los miembros del circuito en un solo `setBlocks` (sin carreras). */
-export function applyCircuitNoteToBlocks(
+/** Lo que es del circuito entero y se guarda igual en todos sus ejercicios. */
+export type CircuitMetaPatch = Pick<ExerciseMeta, 'circuitNote'> | Pick<ExerciseMeta, 'circuitTimer'>
+
+/** Actualiza la aclaración o los tiempos en todos los miembros del circuito en un solo `setBlocks` (sin carreras). */
+export function applyCircuitMetaToBlocks(
   prev: BlockWithDays[],
   dayId: string,
   groupId: number,
-  value: string,
+  patch: CircuitMetaPatch,
 ): BlockWithDays[] {
   const patchMap = new Map<string, string | null>()
   for (const block of prev) {
@@ -61,7 +64,7 @@ export function applyCircuitNoteToBlocks(
     for (const e of day.exercises) {
       if (e.superset_group !== groupId) continue
       const { userNotes, meta } = parseExerciseMeta(e.technical_notes)
-      const nextMeta: ExerciseMeta = { ...meta, circuitNote: value || undefined }
+      const nextMeta: ExerciseMeta = { ...meta, ...patch }
       patchMap.set(e.id, buildExerciseTechnicalNotes(userNotes, nextMeta) || null)
     }
   }

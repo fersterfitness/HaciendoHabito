@@ -12,6 +12,18 @@ export function normalizePhoneForWhatsApp(raw: string | null | undefined): strin
   return studentPhoneDigitsForWhatsApp(raw)
 }
 
+/**
+ * WhatsApp del profesional, que en su perfil puede estar escrito de cualquier forma («+54 9 11 2345-6789»,
+ * «11 2345 6789», «011…»). Sin código de país se toma Argentina. `null` si no parece un teléfono.
+ */
+export function professionalPhoneForWhatsApp(raw: string | null | undefined): string | null {
+  const canon = normalizePhoneForWhatsApp(raw)
+  if (canon) return canon
+  const digits = (raw ?? '').replace(/\D/g, '').replace(/^00/, '').replace(/^0(?=\d{10}$)/, '')
+  if (digits.length === 10) return `549${digits}`
+  return digits.length >= 11 && digits.length <= 15 && !digits.startsWith('0') ? digits : null
+}
+
 /** WhatsApp (sobre todo escritorio) suele mostrar ◇ si el mensaje va en `?text=` con emojis. */
 const WA_URL_TEXT_MAX_LENGTH = 1500
 

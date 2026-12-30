@@ -14,7 +14,7 @@ import { ActionMenuV2 } from '@/components/v2/ActionMenuV2'
 import type { StudentRmLookup } from '@/lib/routine/studentRmLookup'
 import type { CyclePhaseInfo } from '@/lib/routine/menstrualCyclePlanning'
 import type { RoutineBlock, RoutineDay, RoutineExercise, TrainingMethod } from '@/types/database'
-import { type BlockWithDays, CYCLE_PHASE_CLASSES } from './routineDetailShared'
+import { type BlockWithDays, type CircuitMetaPatch, CYCLE_PHASE_CLASSES } from './routineDetailShared'
 import { DayCard } from './DayCard'
 import { CheckinAverages } from '@/components/routines/CheckinAverages'
 
@@ -22,7 +22,7 @@ export function BlockCard({
   block, allBlocks, expanded, expandedDays, showCopyMenu, stripeIndex = 0, cyclePhases = [],
   checkInWeekNumber = null, checkInFinished = false,
   onToggle, onToggleDay, onUpdateBlock, onCascadeWeekStart, onDeleteBlock, onMoveBlock, onAddDay,
-  onUpdateDay, onDeleteDay, onDuplicateDay, onCopyDayToWeek, onMoveDay, onAddExercise, onPastePreset, onReplaceExercise, onUpdateExercise, onApplyMethodWeekPlan, onApplyMethodWeekPlanAllDays, onCircuitNoteChange, onDeleteExercise, onMoveExercise,
+  onUpdateDay, onDeleteDay, onDuplicateDay, onCopyDayToWeek, onMoveDay, onAddExercise, onPastePreset, onReplaceExercise, onUpdateExercise, onApplyMethodWeekPlan, onApplyMethodWeekPlanAllDays, onCircuitMetaChange, onDeleteExercise, onMoveExercise,
   onOpenCopyMenu, onCloseCopyMenu, onCopyTo, onCopyDayPrescription, rmLookup, onPhaseChange,
 }: {
   block: BlockWithDays; allBlocks: BlockWithDays[]; expanded: boolean
@@ -48,7 +48,7 @@ export function BlockCard({
   onUpdateExercise: (dayId: string, exId: string, patch: Partial<RoutineExercise>) => void | Promise<unknown>
   onApplyMethodWeekPlan: (sourceEx: RoutineExercise, method: TrainingMethod) => void | Promise<void>
   onApplyMethodWeekPlanAllDays: (sourceEx: RoutineExercise, method: TrainingMethod) => void | Promise<void>
-  onCircuitNoteChange: (dayId: string, groupId: number, value: string) => void
+  onCircuitMetaChange: (dayId: string, groupId: number, patch: CircuitMetaPatch) => void
   onDeleteExercise: (dayId: string, exId: string) => void; onMoveExercise: (dayId: string, exId: string, direction: 'up' | 'down') => void
   onOpenCopyMenu: () => void; onCloseCopyMenu: () => void; onCopyTo: (targetId: string) => void
   onCopyDayPrescription: (sourceDayId: string, targetDayIds: string[], includeDayMeta: boolean) => void | Promise<void>
@@ -382,7 +382,7 @@ export function BlockCard({
               onUpdateExercise={(exId, patch) => onUpdateExercise(day.id, exId, patch)}
               onApplyMethodWeekPlan={onApplyMethodWeekPlan}
               onApplyMethodWeekPlanAllDays={onApplyMethodWeekPlanAllDays}
-              onCircuitNoteChange={(groupId, value) => onCircuitNoteChange(day.id, groupId, value)}
+              onCircuitMetaChange={(groupId, patch) => onCircuitMetaChange(day.id, groupId, patch)}
               onDeleteExercise={(exId) => onDeleteExercise(day.id, exId)}
               onMoveExercise={(exId, direction) => onMoveExercise(day.id, exId, direction)}
               siblingDays={block.days.filter((d) => d.id !== day.id).map((d) => ({ id: d.id, day_name: d.day_name }))}

@@ -53,7 +53,7 @@ import { RoutineMonthlyFeedbackSection } from '@/components/checkIn/RoutineMonth
 import type { Json, Routine, RoutineBlock, RoutineDay, RoutineExercise, Exercise, Student, MenstrualCycle, TrainingMethod, PresetBlock } from '@/types/database'
 import toast from 'react-hot-toast'
 import { Modal } from '@/components/ui/Modal'
-import { type ExWithExercise, type DayWithEx, type BlockWithDays, type RoutineFull, applyCircuitNoteToBlocks } from './detail/routineDetailShared'
+import { type ExWithExercise, type DayWithEx, type BlockWithDays, type RoutineFull, type CircuitMetaPatch, applyCircuitMetaToBlocks } from './detail/routineDetailShared'
 import { BlockCard } from './detail/BlockCard'
 import { RoutineHeaderActions } from './detail/RoutineHeaderActions'
 import { ExercisePicker } from './detail/ExercisePicker'
@@ -928,6 +928,7 @@ export function RoutineDetailPage() {
       const meta: ExerciseMeta = {}
       if (e.percent_rm != null) meta.percent1rm = String(e.percent_rm)
       if (preset.kind === 'circuit' && idx === 0 && preset.block_note) meta.circuitNote = preset.block_note
+      if (preset.kind === 'circuit' && preset.payload.timer) meta.circuitTimer = preset.payload.timer
       if (e.rest_text?.trim()) meta.restText = e.rest_text.trim()
       if (e.rpe != null) meta.rpeText = String(e.rpe)
       const rm = e.percent_rm != null || e.series_plan?.length ? resolveRmKgForExercise(rmLookup, e.exercise_id!, e.name) : undefined
@@ -1069,23 +1070,30 @@ export function RoutineDetailPage() {
     if (!day) return
     const members = day.exercises.filter((e) => e.superset_group === groupId)
     if (members.length === 0) return
-    await Promise.all(
+    const results = await Promise.all(
       members.map((e) =>
         supabase.from('routine_exercises').update({ technical_notes: e.technical_notes }).eq('id', e.id),
       ),
     )
+    const failed = results.find((r) => r.error)
+    if (failed?.error) toast.error(`No se guardó el circuito: ${failed.error.message}`, { id: 'circuit-save' })
   }, [])
 
-  const debouncedPersistCircuit = useDebounce((dayId: string, groupId: number) => {
-    void persistCircuitGroup(dayId, groupId)
+  // Se juntan todos los tocados: si pasa rápido de un circuito a otro, se guardan los dos.
+  const dirtyCircuitsRef = useRef(new Map<string, { dayId: string; groupId: number }>())
+  const debouncedPersistCircuits = useDebounce(() => {
+    const dirty = [...dirtyCircuitsRef.current.values()]
+    dirtyCircuitsRef.current.clear()
+    for (const c of dirty) void persistCircuitGroup(c.dayId, c.groupId)
   }, 400)
 
-  const handleCircuitNoteChange = useCallback(
-    (dayId: string, groupId: number, value: string) => {
-      setBlocks((prev) => applyCircuitNoteToBlocks(prev, dayId, groupId, value))
-      debouncedPersistCircuit(dayId, groupId)
+  const handleCircuitMetaChange = useCallback(
+    (dayId: string, groupId: number, patch: CircuitMetaPatch) => {
+      setBlocks((prev) => applyCircuitMetaToBlocks(prev, dayId, groupId, patch))
+      dirtyCircuitsRef.current.set(`${dayId}:${groupId}`, { dayId, groupId })
+      debouncedPersistCircuits()
     },
-    [debouncedPersistCircuit],
+    [debouncedPersistCircuits],
   )
 
   async function deleteExercise(dayId: string, exId: string) {
@@ -1691,7 +1699,7 @@ export function RoutineDetailPage() {
             onUpdateExercise={updateExercise}
             onApplyMethodWeekPlan={applyMethodWeekPlan}
             onApplyMethodWeekPlanAllDays={applyMethodWeekPlanAllDays}
-            onCircuitNoteChange={handleCircuitNoteChange}
+            onCircuitMetaChange={handleCircuitMetaChange}
             onDeleteExercise={deleteExercise}
             onMoveExercise={moveExercise}
             onOpenCopyMenu={() => setCopyMenuBlock(copyMenuBlock === block.id ? null : block.id)}

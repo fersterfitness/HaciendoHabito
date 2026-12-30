@@ -1,3 +1,4 @@
+import { circuitHeaderText } from '@/lib/routine/circuitTimer'
 import { formatSeriesPlanLine, parseExerciseMeta, pdfExerciseDisplay } from '@/lib/routine/exerciseMeta'
 import type { Exercise, RoutineBlock, RoutineDay, RoutineExercise } from '@/types/database'
 
@@ -167,15 +168,6 @@ function blockKeyForGroup(group: Ex[]): string {
   return `ex-${group[0]!.exercise_id}`
 }
 
-function circuitClarification(group: Ex[]): string | null {
-  for (const ex of group) {
-    const { meta } = parseExerciseMeta(ex.technical_notes)
-    const note = meta.circuitNote?.trim()
-    if (note) return note
-  }
-  return null
-}
-
 function individualRestNote(ex: Ex): string | null {
   const display = pdfExerciseDisplay(ex).restDisplay
   if (!display || display === '—') return null
@@ -266,7 +258,7 @@ export function buildRoutineProgressionGuide(blocks: Block[]): GuideDaySection[]
         }
 
         if (guideBlock.kind === 'circuit') {
-          guideBlock.headerNotesByWeek[weekIdx] = circuitClarification(group)
+          guideBlock.headerNotesByWeek[weekIdx] = circuitHeaderText(group) || null
         } else {
           guideBlock.headerNotesByWeek[weekIdx] = individualRestNote(group[0]!)
         }

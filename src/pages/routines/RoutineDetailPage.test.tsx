@@ -195,4 +195,27 @@ describe('Armado de rutina: copiar celdas y 1RM (feedback 29/12)', () => {
     expect(saved('e3').weight_kg).toBe(128)
     expect(host.textContent).not.toContain('no salen del 1RM')
   })
+
+  it('guarda los tiempos del contador en todos los ejercicios del circuito', async () => {
+    const tap = (text: string) => click([...day(1).querySelectorAll('button')].find((b) => b.textContent?.includes(text))!)
+    await tap('Crear circuito')
+    await tap('Camilla de isquios')
+    await tap('Press de banca')
+    await tap('Crear circuito')
+    await tap('Agregar contador')
+    const macro = inputs(1, 'Macropausa')[0]!
+    await type(macro, '2´')
+    await leave(macro)
+    expect(inputs(1, 'Macropausa')[0]!.value).toBe("2'")
+    await type(inputs(1, 'Vueltas')[0]!, '')
+    await leave(macro)
+    await act(async () => { await new Promise((r) => setTimeout(r, 450)) })
+    // Borrar las vueltas marca el campo pero no pisa lo guardado.
+    expect(inputs(1, 'Vueltas')[0]!.getAttribute('aria-invalid')).toBe('true')
+    for (const id of ['e2', 'e3']) {
+      expect(parseExerciseMeta(saved(id).technical_notes as string).meta.circuitTimer).toEqual({ work: 30, rest: 20, rounds: 3, blockRest: 120 })
+    }
+    // El plan serie por serie del ejercicio sigue estando.
+    expect(parseExerciseMeta(saved('e3').technical_notes as string).meta.seriesPlan).toHaveLength(2)
+  })
 })

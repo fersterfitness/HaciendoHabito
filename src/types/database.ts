@@ -1,3 +1,4 @@
+import type { CircuitTimer } from '@/lib/routine/circuitTimer'
 import type { SeriesPlanEntry } from '@/lib/routine/exerciseMeta'
 
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
@@ -693,6 +694,8 @@ export interface PresetBlockExercise {
 
 export interface PresetBlockPayload {
   exercises: PresetBlockExercise[]
+  /** Tiempos del contador (solo circuitos). */
+  timer?: CircuitTimer | null
 }
 
 export interface PresetBlock {

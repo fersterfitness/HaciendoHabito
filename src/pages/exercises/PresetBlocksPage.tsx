@@ -20,6 +20,8 @@ import type {
 import { cn } from '@/lib/utils'
 import { SeriesPlanEditor } from '@/components/exercises/SeriesPlanEditor'
 import { cleanSeriesPlan } from '@/lib/routine/seriesPlanUtils'
+import { CircuitTimerFields } from '@/components/routines/CircuitTimerFields'
+import type { CircuitTimer } from '@/lib/routine/circuitTimer'
 import { parseRestToSeconds } from '@/pages/routines/detail/routineDetailShared'
 import toast from 'react-hot-toast'
 
@@ -59,6 +61,7 @@ export function PresetBlocksPage() {
   const [categoryId, setCategoryId] = useState('')
   const [kind, setKind] = useState<'circuit' | 'individual'>('circuit')
   const [blockNote, setBlockNote] = useState('')
+  const [timer, setTimer] = useState<CircuitTimer | null>(null)
   const [weeksCount, setWeeksCount] = useState(1)
   const [exercises, setExercises] = useState<PresetBlockExercise[]>([emptyExercise()])
   const [saving, setSaving] = useState(false)
@@ -124,6 +127,7 @@ export function PresetBlocksPage() {
     setCategoryId(filterCategoryId ?? categories[0]?.id ?? '')
     setKind('circuit')
     setBlockNote('')
+    setTimer(null)
     setWeeksCount(1)
     setExercises([emptyExercise()])
     setOpenWeeks(new Set())
@@ -137,6 +141,7 @@ export function PresetBlocksPage() {
     setCategoryId(b.category_id ?? '')
     setKind(b.kind)
     setBlockNote(b.block_note ?? '')
+    setTimer(b.payload?.timer ?? null)
     setWeeksCount(b.weeks_count)
     setExercises(b.payload?.exercises?.length ? b.payload.exercises : [emptyExercise()])
     setOpenWeeks(new Set())
@@ -186,7 +191,7 @@ export function PresetBlocksPage() {
       kind,
       block_note: blockNote.trim() || null,
       weeks_count: weeksCount,
-      payload: { exercises: clean },
+      payload: { exercises: clean, ...(kind === 'circuit' && timer ? { timer } : {}) },
     }
     const { error } = editing
       ? await supabase.from('preset_blocks').update(payload).eq('id', editing.id)
@@ -305,6 +310,11 @@ export function PresetBlocksPage() {
               <div className="col-span-2">
                 <Input label="Aclaración del bloque" value={blockNote} onChange={(e) => setBlockNote(e.target.value)} placeholder="Ej: 3 vueltas, 1' pausa" />
               </div>
+              {kind === 'circuit' ? (
+                <div className="col-span-2">
+                  <CircuitTimerFields key={editing?.id ?? 'nuevo'} value={timer} exercises={exercises.length} onChange={setTimer} />
+                </div>
+              ) : null}
             </div>
 
             {/* Ejercicios */}

@@ -16,7 +16,23 @@ export interface StudentExtras {
   cycles: string[]
   on_pill: boolean
   reviewed_days: string[]
-  payment: { day_from: number | null; day_to: number | null; paid_this_month: boolean }
+  payment: {
+    day_from: number | null
+    day_to: number | null
+    paid_this_month: boolean
+    /**
+     * Con 20261230120000_recordatorios_de_pago.sql. Sin esa migración quedan sin definir y el aviso funciona
+     * como antes (el mismo día y pasados 5 días hábiles, a todos).
+     * `plan_loaded`: tiene un plan cargado o contratado desde la web; a los demás no se les marca nada.
+     */
+    plan_loaded?: boolean
+    /** Comienzo del plan: no se reclama una fecha anterior. */
+    plan_since?: string | null
+    /** Último cobro registrado o pago confirmado de la web (yyyy-MM-dd). */
+    last_paid_on?: string | null
+    /** Vencimiento del plan, si no se paga por mes (3, 6 o 12 meses). */
+    due_on?: string | null
+  }
 }
 
 /** `null`: todavía no está activado en la base (o falló): la página no muestra nada de esto. */
@@ -30,7 +46,15 @@ export async function fetchSharedStudentExtras(token: string): Promise<StudentEx
       cycles: d.cycles ?? [],
       on_pill: !!d.on_pill,
       reviewed_days: d.reviewed_days ?? [],
-      payment: { day_from: d.payment?.day_from ?? null, day_to: d.payment?.day_to ?? null, paid_this_month: !!d.payment?.paid_this_month },
+      payment: {
+        day_from: d.payment?.day_from ?? null,
+        day_to: d.payment?.day_to ?? null,
+        paid_this_month: !!d.payment?.paid_this_month,
+        plan_loaded: d.payment?.plan_loaded,
+        plan_since: d.payment?.plan_since ?? null,
+        last_paid_on: d.payment?.last_paid_on ?? null,
+        due_on: d.payment?.due_on ?? null,
+      },
     }
   } catch {
     return null
@@ -66,12 +90,62 @@ export function businessDaysBetween(fromYmd: string, toYmd: string): number {
 
 export type PaymentNotice = { level: 'due' | 'late'; title: string; body: string }
 
+/** Días antes del pago en que empieza a avisar (pedido del entrenador: 5 días antes, el día anterior y el mismo día). */
+export const PAYMENT_REMINDER_DAYS = 5
+
+const noon = (d: string) => new Date(`${d}T12:00:00`)
+const daysBetween = (from: string, to: string) => Math.round((noon(to).getTime() - noon(from).getTime()) / 86_400_000)
+
+/** Próxima fecha que falta pagar. Un pago de hasta 5 días antes cuenta para esa fecha. */
+function nextDue(p: StudentExtras['payment'], todayYmd: string): string | null {
+  const paid = p.last_paid_on ?? null
+  const covered = (due: string, from: string) => paid != null && paid >= from && daysBetween(paid, due) < 32
+  const early = (due: string) => {
+    const d = noon(due)
+    d.setDate(d.getDate() - PAYMENT_REMINDER_DAYS)
+    return ymd(d)
+  }
+  if (p.due_on) return paid != null && paid >= early(p.due_on) ? null : p.due_on
+  const day = p.day_to ?? p.day_from
+  if (day == null) return null
+  const today = noon(todayYmd)
+  for (const add of [0, 1]) {
+    const y = today.getFullYear()
+    const m = today.getMonth() + add
+    const due = ymd(new Date(y, m, Math.min(day, new Date(y, m + 1, 0).getDate()), 12))
+    if (p.plan_since && due < p.plan_since) continue
+    // Cualquier cobro del mes cuenta (como en Finanzas), y también uno adelantado a fin del mes anterior.
+    const monthStart = `${due.slice(0, 7)}-01`
+    if (!covered(due, early(due) < monthStart ? early(due) : monthStart) && !(add === 0 && p.paid_this_month)) return due
+  }
+  return null
+}
+
+function plannedPaymentNotice(p: StudentExtras['payment'], todayYmd: string): PaymentNotice | null {
+  const due = nextDue(p, todayYmd)
+  if (!due) return null
+  const left = daysBetween(todayYmd, due)
+  if (left > PAYMENT_REMINDER_DAYS) return null
+  if (left >= 0) {
+    const when = left === 0 ? 'Hoy es tu fecha de pago' : left === 1 ? 'Mañana es tu fecha de pago' : `En ${left} días es tu fecha de pago`
+    return { level: 'due', title: when, body: 'Es solo un recordatorio. Si ya lo hiciste, no hace falta que hagas nada.' }
+  }
+  if (businessDaysBetween(due, todayYmd) <= 5) return null
+  return {
+    level: 'late',
+    title: 'Tu pago todavía figura pendiente',
+    body: `Tu fecha era el ${Number(due.slice(8))}/${Number(due.slice(5, 7))}. Si ya lo hiciste, avisale a tu entrenador para que lo registre.`,
+  }
+}
+
 /**
  * Recordatorio de pago para el alumno. «due»: está dentro de su ventana de pago del mes.
  * «late»: pasaron más de 5 días hábiles del último día y no hay cobro registrado este mes.
  * Sin ventana cargada o con un cobro del mes, no hay aviso.
  */
 export function paymentNotice(p: StudentExtras['payment'], todayYmd: string): PaymentNotice | null {
+  if (p.plan_loaded === false) return null
+  if (p.plan_loaded) return plannedPaymentNotice(p, todayYmd)
   if (p.paid_this_month) return null
   const last = p.day_to ?? p.day_from
   const first = p.day_from ?? p.day_to

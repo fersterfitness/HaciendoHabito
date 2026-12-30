@@ -9,11 +9,13 @@ import { trainerCtaFormAccentClassName } from '@/lib/primaryGradientCtaClasses'
 import { cn } from '@/lib/utils'
 import { WEEKDAY_LABELS } from '@/lib/routine/trainingMonitor'
 import { appFocusRingClassName } from '@/lib/appFocusRingClasses'
+import { CircuitTimerFields } from '@/components/routines/CircuitTimerFields'
+import { circuitTimerOf } from '@/lib/routine/circuitTimer'
 import { parseExerciseMeta } from '@/lib/routine/exerciseMeta'
 import { resolveRmKgForExercise, type StudentRmLookup } from '@/lib/routine/studentRmLookup'
 import type { RoutineDay, RoutineExercise, TrainingMethod } from '@/types/database'
 import toast from 'react-hot-toast'
-import { type DayWithEx, WARMUP_PRESETS, groupExercises } from './routineDetailShared'
+import { type CircuitMetaPatch, type DayWithEx, WARMUP_PRESETS, groupExercises } from './routineDetailShared'
 import { ExerciseRow } from './ExerciseRow'
 import { CoachNoteItemsField } from './CoachNoteItemsField'
 import { IS_V2 } from '@/lib/uiVersion'
@@ -38,7 +40,7 @@ export function DayCard({
   onUpdateExercise,
   onApplyMethodWeekPlan,
   onApplyMethodWeekPlanAllDays,
-  onCircuitNoteChange,
+  onCircuitMetaChange,
   onDeleteExercise,
   onMoveExercise,
   siblingDays,
@@ -59,7 +61,7 @@ export function DayCard({
   onUpdateExercise: (exId: string, patch: Partial<RoutineExercise>) => void | Promise<unknown>
   onApplyMethodWeekPlan: (sourceEx: RoutineExercise, method: TrainingMethod) => void | Promise<void>
   onApplyMethodWeekPlanAllDays: (sourceEx: RoutineExercise, method: TrainingMethod) => void | Promise<void>
-  onCircuitNoteChange: (groupId: number, value: string) => void
+  onCircuitMetaChange: (groupId: number, patch: CircuitMetaPatch) => void
   onDeleteExercise: (exId: string) => void
   onMoveExercise: (exId: string, direction: 'up' | 'down') => void
   siblingDays: { id: string; day_name: string }[]
@@ -416,8 +418,15 @@ export function DayCard({
                     placeholder="Ej: descanso entre vueltas 3' · intermitente 20x20'' x 4"
                     className={cn(controlSmClassName, 'w-full px-2')}
                     value={parseExerciseMeta(group.exercises[0]?.technical_notes).meta.circuitNote ?? ''}
-                    onChange={(e) => onCircuitNoteChange(group.groupId, e.target.value)}
+                    onChange={(e) => onCircuitMetaChange(group.groupId, { circuitNote: e.target.value || undefined })}
                   />
+                  <div className="mt-2">
+                    <CircuitTimerFields
+                      value={circuitTimerOf(group.exercises)}
+                      exercises={group.exercises.length}
+                      onChange={(timer) => onCircuitMetaChange(group.groupId, { circuitTimer: timer ?? undefined })}
+                    />
+                  </div>
                   <div className="mt-1.5">
                     <CoachNoteItemsField target={{ dayId: day.id, circuitGroup: group.groupId }} label="Nota del circuito para el alumno" />
                   </div>

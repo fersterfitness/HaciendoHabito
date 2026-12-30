@@ -18,7 +18,7 @@ export function buzz(pattern: number | number[]) {
 }
 
 /** Mantiene la pantalla encendida; el navegador la suelta al salir de la página, por eso se vuelve a pedir al entrar. */
-function keepScreenOn(): () => void {
+export function keepScreenOn(): () => void {
   let alive = true
   let lock: WakeLockSentinel | null = null
   const hold = () => {

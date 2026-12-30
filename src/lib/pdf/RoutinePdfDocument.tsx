@@ -8,7 +8,8 @@ import {
   Link,
 } from '@react-pdf/renderer'
 import type { Routine, Student, RoutineBlock, RoutineDay, RoutineExercise, Exercise } from '@/types/database'
-import { parseExerciseMeta, pdfExerciseDisplay, type PdfExerciseRowDisplay } from '@/lib/routine/exerciseMeta'
+import { circuitHeaderText } from '@/lib/routine/circuitTimer'
+import { pdfExerciseDisplay, type PdfExerciseRowDisplay } from '@/lib/routine/exerciseMeta'
 import { formatWarmupDisplayLines } from '@/lib/routine/warmupNotesFormat'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -736,14 +737,6 @@ type RenderGroup =
   | { type: 'single';   exercise: ExerciseFull }
   | { type: 'circuit';  groupId: number; exercises: ExerciseFull[] }
 
-function circuitClarificationFromGroup(exercises: ExerciseFull[]): string {
-  for (const ex of exercises) {
-    const note = parseExerciseMeta(ex.technical_notes).meta.circuitNote?.trim()
-    if (note) return note
-  }
-  return ''
-}
-
 function groupExercises(exercises: ExerciseFull[]): RenderGroup[] {
   const result: RenderGroup[] = []
   const seen = new Set<string>()
@@ -938,7 +931,7 @@ function ExerciseTable({
         }
 
         rowIndex += group.exercises.length
-        const circuitNote = circuitClarificationFromGroup(group.exercises)
+        const circuitNote = circuitHeaderText(group.exercises)
         return (
           <View key={group.groupId} style={sc.circuitWrapper}>
             <View style={sc.circuitHeader}>

@@ -29,7 +29,7 @@ import { barKgOf, parseExerciseMeta, perSideKg, plannedWeightText, weightModeOf 
 import { formatWarmupDisplayLines } from '@/lib/routine/warmupNotesFormat'
 import { splitWarmupLine, type WarmupMedia } from '@/lib/routine/warmupMedia'
 import { COACH_NOTE_MAX, coachNoteKey, dismissSharedCoachNote, fetchCoachNotes, fetchShareOwner, markSharedCoachNoteSeen, saveCoachNote, type CoachNote } from '@/lib/routine/coachNotes'
-import { normalizePhoneForWhatsApp } from '@/lib/whatsapp'
+import { professionalPhoneForWhatsApp } from '@/lib/whatsapp'
 import './public-routine.css'
 import { setPublicPreview } from '@/lib/supabasePublic'
 import { EMPTY_DAY_LOG, exerciseNoteKey, fetchSharedExtras, hasCheckin, saveSharedDayStatus, type DayLog, type ExerciseFeedback, type RoutineNoticeKind, type SetWeightMode, type SharedCoachNote, type TrainingExtras } from '@/lib/routine/studentTrainingLog'
@@ -41,6 +41,8 @@ import { RoutineHistoryCard } from './PublicRoutineHistory'
 import { LevelMapCard } from './PublicLevelMap'
 import { HhrButton } from './HhrButton'
 import { RestTimer } from './RestTimer'
+import { CircuitTimerScreen, type CircuitRun } from './CircuitTimerScreen'
+import { circuitSeconds, circuitTimerOf, circuitTimerText } from '@/lib/routine/circuitTimer'
 import { buzz, useRest, type Rest } from '@/lib/routine/useRest'
 import { ExerciseHero } from './ExerciseHero'
 import { SetsRing } from './SetsRing'
@@ -199,6 +201,12 @@ function circuitNoteOf(items: SharedRoutineExercise[]): string {
   return ''
 }
 
+/** «8–10 reps»; un tiempo o un AMRAP van como están. */
+function timerReps(ex: SharedRoutineExercise): string {
+  const reps = repsText(ex)
+  return /^[\d\s–\-/+,.]+$/.test(reps) ? `${reps} reps` : reps
+}
+
 export function PublicRoutinePage() {
   const { token = '' } = useParams()
   const [state, setState] = useState<{ status: 'loading' } | { status: 'error' } | { status: 'ok'; data: SharedRoutine | null }>({
@@ -211,6 +219,8 @@ export function PublicRoutinePage() {
   const [logged, setLogged] = useState<LoggedMap>({})
   const [openMap, setOpenMap] = useState<Record<string, boolean>>({})
   const { rest, start: startRest, stop: stopRest } = useRest()
+  /** Contador de circuito abierto. Copia los datos: si la rutina se recarga en el medio, no se corta. */
+  const [circuitRun, setCircuitRun] = useState<CircuitRun | null>(null)
   const trainRef = useRef<HTMLElement | null>(null)
   // Notas, esfuerzo, chequeo y cierre de cada día. `null`: todavía no está activado en la base.
   const [extras, setExtras] = useState<TrainingExtras | null>(null)
@@ -427,7 +437,7 @@ export function PublicRoutinePage() {
   // así lo que ve el alumno coincide con lo que ve el entrenador. Sin `status` (base sin la migración) se muestra como siempre.
   const inactiveStatus = !pastView && routine?.status && !['activa', 'por_vencer'].includes(routine.status) ? routine.status : null
   if (inactiveStatus) {
-    const wa = normalizePhoneForWhatsApp(data.professional_phone)
+    const wa = professionalPhoneForWhatsApp(data.professional_phone)
     const pro = data.professional_name && !data.professional_name.includes('@') ? niceCase(data.professional_name.trim().split(/\s+/)[0]) : ''
     const title = inactiveStatus === 'completada' ? 'Terminaste esta rutina' : inactiveStatus === 'pausada' ? 'Tu rutina está en pausa' : 'No tenés una rutina activa'
     const who = routineAthlete(data.student_gender ?? data.feedback?.gender)
@@ -488,7 +498,7 @@ export function PublicRoutinePage() {
   const days = block?.days ?? []
   const di = Math.min(day, Math.max(0, days.length - 1))
   const selectedDay = days[di]
-  const waDigits = normalizePhoneForWhatsApp(data.professional_phone)
+  const waDigits = professionalPhoneForWhatsApp(data.professional_phone)
   const proFirst = data.professional_name && !data.professional_name.includes('@') ? niceCase(data.professional_name.trim().split(/\s+/)[0]) : ''
   const proLabel = proFirst || 'tu entrenador'
   const athlete = routineAthlete(data.student_gender ?? data.feedback?.gender)
@@ -595,6 +605,28 @@ export function PublicRoutinePage() {
       else delete notes[key]
       return { ...prev, notes }
     })
+  }
+
+  /** Botón que abre el contador, si el entrenador le cargó tiempos al circuito. */
+  function circuitTimerButton(items: SharedRoutineExercise[]) {
+    const timer = circuitTimerOf(items)
+    if (!timer) return null
+    return (
+      <HhrButton
+        className="hhr-timer-open"
+        onClick={() => {
+          stopRest()
+          setCircuitRun({ timer, exercises: items.map((e) => ({ id: e.id, name: niceCase(e.name) || 'Ejercicio', reps: timerReps(e) })) })
+        }}
+      >
+        <Timer size={22} strokeWidth={2} aria-hidden />
+        <span>
+          <b>Hacerlo con contador</b>
+          <small>{circuitTimerText(timer)}</small>
+        </span>
+        <i>{clockLabel(circuitSeconds(timer, items.length))}</i>
+      </HhrButton>
+    )
   }
 
   function card(ex: SharedRoutineExercise, gi: number, inCircuit = false) {
@@ -817,7 +849,7 @@ export function PublicRoutinePage() {
             <h2>Tu entrenamiento</h2>
             <span>Elegí tu día. Encontrá tu ritmo.</span>
           </div>
-          {studentExtras ? <PaymentBanner extras={studentExtras} /> : null}
+          {studentExtras ? <PaymentBanner extras={studentExtras} whatsapp={waDigits} proName={proFirst} /> : null}
           {closeMessage ? (
             <section className="hhr-weekdone" role="status">
               <b>{closeMessage.title}</b>
@@ -1030,9 +1062,10 @@ export function PublicRoutinePage() {
                             <b>Cómo se hace</b>
                             {circuitNoteOf(g.items)}
                           </p>
-                        ) : (
+                        ) : circuitTimerOf(g.items) ? null : (
                           <p className="hhr-circuit-note is-default">Sin pausa entre ellos.</p>
                         )}
+                        {circuitTimerButton(g.items)}
                         <CoachNoteItems
                           items={pastView ? [] : coachNoteItems.filter((x) => x.day_id === selectedDay.id && x.circuit_group === g.items[0]!.superset_group)}
                           proLabel={proLabel}
@@ -1051,7 +1084,7 @@ export function PublicRoutinePage() {
                             </Fragment>
                           ))}
                         </div>
-                        {circuitNoteOf(g.items) ? null : <p className="hhr-circuit-foot">Descansá recién cuando termines los {g.items.length}.</p>}
+                        {circuitNoteOf(g.items) || circuitTimerOf(g.items) ? null : <p className="hhr-circuit-foot">Descansá recién cuando termines los {g.items.length}.</p>}
                       </div>
                     ) : (
                       card(g.items[0]!, gi)
@@ -1088,6 +1121,7 @@ export function PublicRoutinePage() {
       </div>
 
       {rest && (blocked || !groups.some((_, gi) => groupOpen(gi))) ? <RestTimer rest={rest} onSkip={stopRest} floating /> : null}
+      {circuitRun ? <CircuitTimerScreen run={circuitRun} onClose={() => setCircuitRun(null)} /> : null}
       <Exercise3DPosters names={days.flatMap((d) => d.exercises.map((e) => e.name))} athlete={athlete} />
       <nav className="hhr-tabs" aria-label="Secciones">
         {appTabs.map((t) => (

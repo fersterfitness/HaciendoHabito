@@ -1,3 +1,5 @@
+import type { CircuitTimer } from './circuitTimer'
+
 /** Structured fields embedded in routine_exercises.technical_notes (hidden from athlete-facing PDF lines). */
 
 /** Prescripción de UNA serie (multiarticulares): % del 1RM, kg calculado, reps y RPE/RIR. */
@@ -13,6 +15,8 @@ export interface ExerciseMeta {
   rpeText?: string
   percent1rm?: string
   circuitNote?: string
+  /** Tiempos del contador del circuito (trabajo, pausas, vueltas): iguales en todos sus ejercicios. */
+  circuitTimer?: CircuitTimer
   /** Multiarticulares: plan serie por serie (index = serie 1..N). */
   seriesPlan?: SeriesPlanEntry[]
   /** Contador de volumen: técnica elegida a mano (dropset, burns…); si falta, se detecta. */
@@ -141,7 +145,7 @@ export function parseExerciseMeta(
 export function buildExerciseTechnicalNotes(userNotes: string, meta: ExerciseMeta): string {
   if (meta.seriesPlan && !seriesPlanHasData(meta.seriesPlan)) delete meta.seriesPlan
   const hasMeta = Boolean(
-    meta.restText || meta.rpeText || meta.percent1rm || meta.circuitNote || meta.seriesPlan || meta.volumeTechnique ||
+    meta.restText || meta.rpeText || meta.percent1rm || meta.circuitNote || meta.circuitTimer || meta.seriesPlan || meta.volumeTechnique ||
       (meta.weightMode && meta.weightMode !== 'total'),
   )
   const cleanUserNotes = userNotes.trim()

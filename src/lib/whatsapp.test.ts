@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   buildWhatsAppGroupPickUrl,
   normalizeWhatsAppMessage,
+  professionalPhoneForWhatsApp,
   sanitizeMessageForWhatsApp,
   shouldUseClipboardForWhatsAppGroup,
   shouldUseClipboardForWhatsAppDirect,
@@ -40,6 +41,18 @@ describe('shouldUseClipboardForWhatsAppDirect', () => {
   it('chat directo con emojis: copiar y pegar (sin ?text=)', () => {
     expect(shouldUseClipboardForWhatsAppDirect('Hola 👋')).toBe(true)
     expect(shouldUseClipboardForWhatsAppDirect('Hola')).toBe(false)
+  })
+})
+
+describe('professionalPhoneForWhatsApp', () => {
+  it('acepta el teléfono del perfil como esté escrito', () => {
+    expect(professionalPhoneForWhatsApp('+54 11 23456789')).toBe('541123456789')
+    for (const raw of ['+54 9 11 2345-6789', '11 2345 6789', '011 2345-6789', '5491123456789']) {
+      expect(professionalPhoneForWhatsApp(raw)).toBe('5491123456789')
+    }
+  })
+  it('sin teléfono, o con algo que no lo es, no hay enlace', () => {
+    for (const raw of [null, '', 'consultar', '1234']) expect(professionalPhoneForWhatsApp(raw)).toBeNull()
   })
 })
 

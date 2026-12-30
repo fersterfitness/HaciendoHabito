@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { format } from 'date-fns'
 import { es } from 'date-fns/locale'
-import { CalendarHeart, Check, ChevronDown, Star, TrendingUp, Wallet } from 'lucide-react'
+import { CalendarHeart, Check, ChevronDown, MessageCircle, Star, TrendingUp, Wallet } from 'lucide-react'
 import type { SharedRoutineBlock } from '@/lib/routine/sharedRoutine'
 import type { TrainingExtras } from '@/lib/routine/studentTrainingLog'
 import {
@@ -24,8 +24,8 @@ const errText = (e: unknown) => (e instanceof Error ? e.message : 'No se pudo gu
 const kgText = (n: number) => (Math.round(n * 10) / 10).toString().replace('.', ',')
 const dayLabel = (ymd: string) => format(new Date(`${ymd}T12:00:00`), "d 'de' MMMM", { locale: es })
 
-/** Recordatorio del día de pago: suave en la fecha, más visible si pasaron más de 5 días hábiles. */
-export function PaymentBanner({ extras }: { extras: StudentExtras }) {
+/** Recordatorio del día de pago: suave hasta la fecha, más visible si pasaron más de 5 días hábiles. */
+export function PaymentBanner({ extras, whatsapp, proName }: { extras: StudentExtras; whatsapp?: string | null; proName?: string }) {
   const notice = paymentNotice(extras.payment, extras.today)
   if (!notice) return null
   return (
@@ -36,6 +36,16 @@ export function PaymentBanner({ extras }: { extras: StudentExtras }) {
       <div>
         <b>{notice.title}</b>
         <span>{notice.body}</span>
+        {whatsapp ? (
+          <a
+            className="hhr-pay-link"
+            href={`https://wa.me/${whatsapp}?text=${encodeURIComponent('¡Hola! Te escribo por mi pago.')}`}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <MessageCircle size={16} strokeWidth={2} aria-hidden /> Escribirle{proName ? ` a ${proName}` : ' a tu entrenador'}
+          </a>
+        ) : null}
       </div>
     </section>
   )

@@ -40,6 +40,43 @@ describe('paymentNotice', () => {
   })
 })
 
+describe('paymentNotice con el plan cargado', () => {
+  const plan = (day: number | null, last: string | null, due: string | null = null) => ({
+    day_from: day, day_to: day, paid_this_month: false, plan_loaded: true, last_paid_on: last, due_on: due,
+  })
+  const title = (p: ReturnType<typeof plan>, today: string) => paymentNotice(p, today)?.title ?? null
+  it('avisa desde 5 días antes, el día anterior y el mismo día', () => {
+    const p = plan(10, '2026-10-10')
+    expect(title(p, '2026-11-04')).toBeNull()
+    expect(title(p, '2026-11-05')).toBe('En 5 días es tu fecha de pago')
+    expect(title(p, '2026-11-09')).toBe('Mañana es tu fecha de pago')
+    expect(title(p, '2026-11-10')).toBe('Hoy es tu fecha de pago')
+    expect(title(p, '2026-11-11')).toBeNull()
+    expect(paymentNotice(p, '2026-11-18')?.level).toBe('late')
+  })
+  it('un pago del mes, o hasta 5 días adelantado, corta los avisos de esa fecha', () => {
+    expect(title(plan(10, '2026-11-02'), '2026-11-08')).toBeNull()
+    expect(title(plan(3, '2026-12-30'), '2027-01-02')).toBeNull()
+    expect(title(plan(3, '2026-12-03'), '2026-12-29')).toBe('En 5 días es tu fecha de pago')
+    expect(title(plan(3, '2026-12-03'), '2027-01-02')).toBe('Mañana es tu fecha de pago')
+  })
+  it('un plan de varios meses avisa por su vencimiento, no todos los meses', () => {
+    const p = plan(10, '2026-10-01', '2027-01-01')
+    expect(title(p, '2026-11-10')).toBeNull()
+    expect(title(p, '2026-12-31')).toBe('Mañana es tu fecha de pago')
+    expect(title(plan(10, '2026-12-29', '2027-01-01'), '2026-12-31')).toBeNull()
+  })
+  it('no reclama una fecha anterior al comienzo del plan', () => {
+    const p = { ...plan(10, null), plan_since: '2026-11-20' }
+    expect(title(p, '2026-11-25')).toBeNull()
+    expect(title(p, '2026-12-05')).toBe('En 5 días es tu fecha de pago')
+  })
+  it('sin plan cargado desde la web no marca nada', () => {
+    expect(paymentNotice({ ...plan(10, null), plan_loaded: false }, '2026-11-10')).toBeNull()
+    expect(paymentNotice({ ...plan(10, null), plan_loaded: false }, '2026-11-30')).toBeNull()
+  })
+})
+
 describe('businessDaysBetween', () => {
   it('saltea sábados y domingos', () => {
     expect(businessDaysBetween('2026-11-13', '2026-11-16')).toBe(1) // viernes → lunes
